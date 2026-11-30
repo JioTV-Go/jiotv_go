@@ -1427,8 +1427,14 @@ func GenerateM3UPlaylist(channels []television.Channel, hostURL, quality, splitC
 			groupTitle = television.CategoryMap[channel.Category]
 		}
 
-		fmt.Fprintf(&m3uContent, "#EXTINF:-1 tvg-id=%q tvg-name=%q tvg-logo=%q tvg-language=%q tvg-type=%q group-title=%q, %s\n%s%s\n",
-			channel.ID, channel.Name, channelLogoURL, television.LanguageMap[channel.Language], television.CategoryMap[channel.Category],
+		archive := ""
+		if channel.IsCatchupAvailable && kodiProps == "" {
+			source := hostURL + "/catchup/iptv/" + channel.ID + ".m3u8?utc={utc}"
+			archive = fmt.Sprintf(" catchup=\"default\" catchup-days=\"7\" catchup-source=%q", source)
+		}
+
+		fmt.Fprintf(&m3uContent, "#EXTINF:-1%s tvg-id=%q tvg-name=%q tvg-logo=%q tvg-language=%q tvg-type=%q group-title=%q, %s\n%s%s\n",
+			archive, channel.ID, channel.Name, channelLogoURL, television.LanguageMap[channel.Language], television.CategoryMap[channel.Category],
 			groupTitle, channel.Name, kodiProps, channelURL)
 	}
 

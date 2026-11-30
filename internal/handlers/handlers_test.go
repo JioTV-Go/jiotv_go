@@ -973,3 +973,27 @@ func TestGenerateM3UPlaylistSubscriptionFilter(t *testing.T) {
 		})
 	}
 }
+
+func TestIPTVCatchupPlaylist(t *testing.T) {
+	channels := []television.Channel{
+		{ID: "999991", IsCatchupAvailable: true},
+		{ID: "999992"},
+	}
+	playlist := GenerateM3UPlaylist(channels, "", "", "", "", "", "")
+	if strings.Count(playlist, "catchup-source=") != 1 {
+		t.Fatalf("unexpected archive metadata: %s", playlist)
+	}
+}
+
+func TestIPTVCatchupWithDRMDisabled(t *testing.T) {
+	previous := EnableDRM
+	defer func() { EnableDRM = previous }()
+	channels := []television.Channel{{ID: "143", IsCatchupAvailable: true}}
+	for _, enabled := range []bool{false, true} {
+		EnableDRM = enabled
+		playlist := GenerateM3UPlaylist(channels, "", "", "", "", "", "")
+		if strings.Contains(playlist, "catchup-source=") == enabled {
+			t.Fatalf("unexpected catch-up metadata with DRM enabled=%t", enabled)
+		}
+	}
+}

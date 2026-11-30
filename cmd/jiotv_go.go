@@ -127,6 +127,7 @@ func JioTVServer(jiotvServerConfig JioTVServerConfig) error {
 	app.Get("/catchup/:id", handlers.CatchupHandler)
 	app.Get("/catchup/play/:id", handlers.CatchupPlayerHandler)
 	app.Get("/catchup/render/:id", handlers.CatchupRenderPlayerHandler)
+	app.Get("/catchup/iptv/:id", handlers.IPTVCatchupHandler)
 	app.Get("/catchup/stream/:id", handlers.CatchupStreamHandler)
 	app.Get("/favicon.ico", handlers.FaviconHandler)
 	app.Get("/jtvimage/:file", handlers.ImageHandler)

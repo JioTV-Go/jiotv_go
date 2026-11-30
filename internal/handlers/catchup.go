@@ -125,6 +125,44 @@ func CatchupHandler(c *fiber.Ctx) error {
 	})
 }
 
+// IPTVCatchupHandler resolves the guide time sent by an IPTV player to Jio's programme.
+func IPTVCatchupHandler(c *fiber.Ctx) error {
+	id := strings.TrimSuffix(c.Params("id"), ".m3u8")
+	if _, err := strconv.ParseUint(id, 10, 64); err != nil {
+		return fiber.NewError(400, "Invalid channel ID")
+	}
+	utc, err := strconv.ParseInt(c.Query("utc"), 10, 64)
+	now := time.Now().Unix()
+	if err != nil || utc <= 0 || utc > now || utc < now-7*86400 {
+		return fiber.NewError(400, "Invalid catch-up time")
+	}
+	// The EPG offsets follow Indian calendar days, independent of server timezone.
+	const ist = 19800
+	offset := int((utc+ist)/86400 - (now+ist)/86400)
+	for day := offset; day >= offset-1 && day >= -7; day-- {
+		shows, err := getCatchupEPG(id, day)
+		if err != nil {
+			return fiber.NewError(502, "Could not load catch-up guide")
+		}
+		for _, show := range shows {
+			start, _ := show["startEpoch"].(int64)
+			end, _ := show["endEpoch"].(int64)
+			srno, _ := show["srno"].(string)
+			if start < epochThreshold {
+				start *= 1000
+			}
+			if end < epochThreshold {
+				end *= 1000
+			}
+			if start > 0 && start/1000 <= utc && utc < end/1000 && srno != "" {
+				return c.Redirect(fmt.Sprintf("/catchup/stream/%s.m3u8?start=%d&end=%d&srno=%s",
+					id, start, end, url.QueryEscape(srno)), fiber.StatusTemporaryRedirect)
+			}
+		}
+	}
+	return fiber.NewError(404, "Programme unavailable in catch-up guide")
+}
+
 func CatchupStreamHandler(c *fiber.Ctx) error {
 	id := strings.TrimSuffix(c.Params("id"), ".m3u8")
 	start := c.Query("start")
