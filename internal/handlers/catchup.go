@@ -156,7 +156,7 @@ func IPTVCatchupHandler(c *fiber.Ctx) error {
 			}
 			if start > 0 && start/1000 <= utc && utc < end/1000 && srno != "" {
 				return c.Redirect(fmt.Sprintf("/catchup/stream/%s.m3u8?start=%d&end=%d&srno=%s",
-					id, start, end, url.QueryEscape(srno)), fiber.StatusTemporaryRedirect)
+					id, max(start, utc*1000), end, url.QueryEscape(srno)), fiber.StatusTemporaryRedirect)
 			}
 		}
 	}
@@ -210,7 +210,7 @@ func CatchupStreamHandler(c *fiber.Ctx) error {
 		return internalUtils.InternalServerError(c, err)
 	}
 
-	redirectURL := fmt.Sprintf("/render.m3u8?auth=%s&channel_key_id=%s", codedUrl, id)
+	redirectURL := fmt.Sprintf("/render.m3u8?auth=%s&channel_key_id=%s&replay=1", codedUrl, id)
 	// Only append the token when the target URL does not already carry one.
 	// The check must cover "__hdnea__=" as well: that is the spelling the
 	// catchup API actually returns, and it does not contain the substring

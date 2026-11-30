@@ -709,7 +709,12 @@ func RenderHandler(c *fiber.Ctx) error {
 
 	decoded_url = toAbsoluteStreamURL(decoded_url, nil)
 
+	replay := c.Query("replay") == "1"
 	hdneaKey := hdneaCacheKey(channel_id, decoded_url)
+	if replay {
+		// Replay requests carry their own archive token through the manifest chain.
+		hdneaKey = ""
+	}
 
 	// Always prefer a freshly cached HDNEA token if available to prevent 403s on expired URL tokens
 	cachedHDNEA := getCachedHDNEA(hdneaKey)
@@ -721,6 +726,8 @@ func RenderHandler(c *fiber.Ctx) error {
 		renderURL = stripHDNEAFromURL(decoded_url)
 	} else if urlToken != "" {
 		cachedHDNEA = urlToken
+	} else if replay {
+		cachedHDNEA = c.Query("hdnea")
 	}
 
 	// DEBUG: Log token selection
@@ -748,7 +755,7 @@ func RenderHandler(c *fiber.Ctx) error {
 	}
 
 	// On authentication failure or 404, unify the retry logic by fetching a fresh stream URL
-	if statusCode == fiber.StatusForbidden || statusCode == fiber.StatusUnauthorized || statusCode == fiber.StatusNotFound {
+	if !replay && (statusCode == fiber.StatusForbidden || statusCode == fiber.StatusUnauthorized || statusCode == fiber.StatusNotFound) {
 		// Clear the stale cached token
 		if statusCode != fiber.StatusNotFound {
 			renderHDNEACache.Delete(hdneaKey)
@@ -871,16 +878,21 @@ func RenderHandler(c *fiber.Ctx) error {
 	// replacer replaces all the file names ending with .m3u8 and .ts with our own server URLs
 	// More info: https://golang.org/pkg/regexp/#Regexp.ReplaceAllFunc
 	replacer := func(match []byte) []byte {
+		var local []byte
 		switch mediaURIExtension(match) {
 		case ".m3u8":
-			return television.ReplaceM3U8(baseUrl, match, params, channel_id, c.Query("q"))
+			local = television.ReplaceM3U8(baseUrl, match, params, channel_id, c.Query("q"))
 		case ".ts":
-			return television.ReplaceTS(baseUrl, match, params, channel_id)
+			local = television.ReplaceTS(baseUrl, match, params, channel_id)
 		case ".aac":
-			return television.ReplaceAAC(baseUrl, match, params, channel_id)
+			local = television.ReplaceAAC(baseUrl, match, params, channel_id)
 		default:
 			return match
 		}
+		if replay && bytes.HasPrefix(local, []byte("/render")) {
+			local = append(local, "&replay=1"...)
+		}
+		return local
 	}
 
 	// Match media URIs with optional query strings so catchup params like
@@ -1008,7 +1020,12 @@ func RenderTSHandler(c *fiber.Ctx) error {
 	}
 
 	// Cache tokens by stream kind: catchup and live ACLs are incompatible.
+	replay := c.Query("replay") == "1"
 	hdneaKey := hdneaCacheKey(channelID, decoded_url)
+	if replay {
+		// Replay requests carry their own archive token through the manifest chain.
+		hdneaKey = ""
+	}
 	cachedHDNEA := getCachedHDNEA(hdneaKey)
 	if cachedHDNEA != "" {
 		c.Request().Header.SetCookie("__hdnea__", cachedHDNEA)
@@ -1038,7 +1055,7 @@ func RenderTSHandler(c *fiber.Ctx) error {
 	}
 
 	statusCode := c.Response().StatusCode()
-	if statusCode == fiber.StatusForbidden || statusCode == fiber.StatusUnauthorized {
+	if !replay && (statusCode == fiber.StatusForbidden || statusCode == fiber.StatusUnauthorized) {
 		if os.Getenv("JIOTV_DEBUG") == "true" {
 			utils.Log.Printf("[DEBUG] RenderTSHandler got %d response - forcing refresh and retrying", statusCode)
 		}
