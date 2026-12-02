@@ -132,3 +132,6 @@ If your internet speed is low, you can use the `medium` or `low` quality.
 Please note that JioTV Go currently does not support catch-up functionality. If you possess the expertise to implement this feature, we welcome your contribution! Open a pull request, and we appreciate your valuable input.
 
 Enjoy the seamless integration of JioTV Go into your IPTV setup. For any queries or assistance, refer to our user-friendly documentation or connect with our community on [Telegram](/#community). Happy streaming!
+With DRM enabled, Widevine channels advertise a DASH catch-up URL. The archive
+manifest supplies the selected programme's Widevine licence endpoint. Refresh
+the playlist and EPG in TiviMate after updating the server on port 5001.

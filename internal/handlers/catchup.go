@@ -125,8 +125,48 @@ func CatchupHandler(c *fiber.Ctx) error {
 	})
 }
 
+// IPTVCatchupHandler resolves the guide time sent by an IPTV player to Jio's programme.
+func IPTVCatchupHandler(c *fiber.Ctx) error {
+	archive := c.Params("id")
+	id := strings.TrimSuffix(strings.TrimSuffix(archive, ".mpd"), ".m3u8")
+	if _, err := strconv.ParseUint(id, 10, 64); err != nil {
+		return fiber.NewError(400, "Invalid channel ID")
+	}
+	utc, err := strconv.ParseInt(c.Query("utc"), 10, 64)
+	now := time.Now().Unix()
+	if err != nil || utc <= 0 || utc > now || utc < now-7*86400 {
+		return fiber.NewError(400, "Invalid catch-up time")
+	}
+	// The EPG offsets follow Indian calendar days, independent of server timezone.
+	const ist = 19800
+	offset := int((utc+ist)/86400 - (now+ist)/86400)
+	for day := offset; day >= offset-1 && day >= -7; day-- {
+		shows, err := getCatchupEPG(id, day)
+		if err != nil {
+			return fiber.NewError(502, "Could not load catch-up guide")
+		}
+		for _, show := range shows {
+			start, _ := show["startEpoch"].(int64)
+			end, _ := show["endEpoch"].(int64)
+			srno, _ := show["srno"].(string)
+			if start < epochThreshold {
+				start *= 1000
+			}
+			if end < epochThreshold {
+				end *= 1000
+			}
+			if start > 0 && start/1000 <= utc && utc < end/1000 && srno != "" {
+				return c.Redirect(fmt.Sprintf("/catchup/stream/%s?start=%d&end=%d&srno=%s",
+					archive, max(start, utc*1000), end, url.QueryEscape(srno)), fiber.StatusTemporaryRedirect)
+			}
+		}
+	}
+	return fiber.NewError(404, "Programme unavailable in catch-up guide")
+}
+
 func CatchupStreamHandler(c *fiber.Ctx) error {
-	id := strings.TrimSuffix(c.Params("id"), ".m3u8")
+	archive := c.Params("id")
+	id := strings.TrimSuffix(strings.TrimSuffix(archive, ".mpd"), ".m3u8")
 	start := c.Query("start")
 	end := c.Query("end")
 
@@ -157,6 +197,28 @@ func CatchupStreamHandler(c *fiber.Ctx) error {
 		return internalUtils.InternalServerError(c, err)
 	}
 
+	if strings.HasSuffix(archive, ".mpd") {
+		catchupResult.Mpd.Bitrates = catchupResult.Mpd.ResolvedBitrates()
+		manifest := selectBestLiveMPDURL(catchupResult, c.Query("q", "auto"))
+		license := catchupResult.ResolvedLicenseURL()
+		if manifest == "" || license == "" {
+			return fiber.NewError(fiber.StatusNotFound, "No Widevine archive available for this programme")
+		}
+		auth, err := secureurl.EncryptURL(manifest)
+		if err != nil {
+			return err
+		}
+		key, err := secureurl.EncryptURL(license)
+		if err != nil {
+			return err
+		}
+		params := url.Values{"auth": {key}, "channel": {auth}, "channel_id": {id}}
+		c.Locals("archiveLicense", c.BaseURL()+"/drm?"+params.Encode())
+		query := url.Values{"auth": {auth}, "hdnea": {catchupResult.Hdnea}}
+		c.Request().URI().SetQueryString(query.Encode())
+		return MpdHandler(c)
+	}
+
 	targetURL := catchupResult.Bitrates.Auto
 	if targetURL == "" {
 		targetURL = catchupResult.Result
@@ -172,7 +234,7 @@ func CatchupStreamHandler(c *fiber.Ctx) error {
 		return internalUtils.InternalServerError(c, err)
 	}
 
-	redirectURL := fmt.Sprintf("/render.m3u8?auth=%s&channel_key_id=%s", codedUrl, id)
+	redirectURL := fmt.Sprintf("/render.m3u8?auth=%s&channel_key_id=%s&replay=1", codedUrl, id)
 	// Only append the token when the target URL does not already carry one.
 	// The check must cover "__hdnea__=" as well: that is the spelling the
 	// catchup API actually returns, and it does not contain the substring
