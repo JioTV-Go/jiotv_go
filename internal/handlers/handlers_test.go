@@ -985,14 +985,17 @@ func TestIPTVCatchupPlaylist(t *testing.T) {
 	}
 }
 
-func TestIPTVCatchupWithDRMDisabled(t *testing.T) {
+func TestIPTVCatchupWithEitherDRMSetting(t *testing.T) {
 	previous := EnableDRM
 	defer func() { EnableDRM = previous }()
 	channels := []television.Channel{{ID: "143", IsCatchupAvailable: true}}
 	for _, enabled := range []bool{false, true} {
 		EnableDRM = enabled
 		playlist := GenerateM3UPlaylist(channels, "", "", "", "", "", "")
-		if strings.Contains(playlist, "catchup-source=") == enabled {
+		if strings.Contains(playlist, "/live/mpd/143") != enabled {
+			t.Fatalf("unexpected live stream URL with DRM enabled=%t", enabled)
+		}
+		if !strings.Contains(playlist, `catchup-source="/catchup/iptv/143.m3u8?utc={utc}"`) {
 			t.Fatalf("unexpected catch-up metadata with DRM enabled=%t", enabled)
 		}
 	}
