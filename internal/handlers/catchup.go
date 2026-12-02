@@ -127,7 +127,8 @@ func CatchupHandler(c *fiber.Ctx) error {
 
 // IPTVCatchupHandler resolves the guide time sent by an IPTV player to Jio's programme.
 func IPTVCatchupHandler(c *fiber.Ctx) error {
-	id := strings.TrimSuffix(c.Params("id"), ".m3u8")
+	archive := c.Params("id")
+	id := strings.TrimSuffix(strings.TrimSuffix(archive, ".mpd"), ".m3u8")
 	if _, err := strconv.ParseUint(id, 10, 64); err != nil {
 		return fiber.NewError(400, "Invalid channel ID")
 	}
@@ -155,8 +156,8 @@ func IPTVCatchupHandler(c *fiber.Ctx) error {
 				end *= 1000
 			}
 			if start > 0 && start/1000 <= utc && utc < end/1000 && srno != "" {
-				return c.Redirect(fmt.Sprintf("/catchup/stream/%s.m3u8?start=%d&end=%d&srno=%s",
-					id, max(start, utc*1000), end, url.QueryEscape(srno)), fiber.StatusTemporaryRedirect)
+				return c.Redirect(fmt.Sprintf("/catchup/stream/%s?start=%d&end=%d&srno=%s",
+					archive, max(start, utc*1000), end, url.QueryEscape(srno)), fiber.StatusTemporaryRedirect)
 			}
 		}
 	}
@@ -164,7 +165,8 @@ func IPTVCatchupHandler(c *fiber.Ctx) error {
 }
 
 func CatchupStreamHandler(c *fiber.Ctx) error {
-	id := strings.TrimSuffix(c.Params("id"), ".m3u8")
+	archive := c.Params("id")
+	id := strings.TrimSuffix(strings.TrimSuffix(archive, ".mpd"), ".m3u8")
 	start := c.Query("start")
 	end := c.Query("end")
 
@@ -193,6 +195,28 @@ func CatchupStreamHandler(c *fiber.Ctx) error {
 	if err != nil {
 		pkgUtils.Log.Printf("Error fetching catchup URL: %v", err)
 		return internalUtils.InternalServerError(c, err)
+	}
+
+	if strings.HasSuffix(archive, ".mpd") {
+		catchupResult.Mpd.Bitrates = catchupResult.Mpd.ResolvedBitrates()
+		manifest := selectBestLiveMPDURL(catchupResult, c.Query("q", "auto"))
+		license := catchupResult.ResolvedLicenseURL()
+		if manifest == "" || license == "" {
+			return fiber.NewError(fiber.StatusNotFound, "No Widevine archive available for this programme")
+		}
+		auth, err := secureurl.EncryptURL(manifest)
+		if err != nil {
+			return err
+		}
+		key, err := secureurl.EncryptURL(license)
+		if err != nil {
+			return err
+		}
+		params := url.Values{"auth": {key}, "channel": {auth}, "channel_id": {id}}
+		c.Locals("archiveLicense", c.BaseURL()+"/drm?"+params.Encode())
+		query := url.Values{"auth": {auth}, "hdnea": {catchupResult.Hdnea}}
+		c.Request().URI().SetQueryString(query.Encode())
+		return MpdHandler(c)
 	}
 
 	targetURL := catchupResult.Bitrates.Auto

@@ -995,8 +995,22 @@ func TestIPTVCatchupWithEitherDRMSetting(t *testing.T) {
 		if strings.Contains(playlist, "/live/mpd/143") != enabled {
 			t.Fatalf("unexpected live stream URL with DRM enabled=%t", enabled)
 		}
-		if !strings.Contains(playlist, `catchup-source="/catchup/iptv/143.m3u8?utc={utc}"`) {
+		ext := ".m3u8"
+		if enabled {
+			ext = ".mpd"
+		}
+		if !strings.Contains(playlist, `catchup-source="/catchup/iptv/143`+ext+`?utc={utc}"`) {
 			t.Fatalf("unexpected catch-up metadata with DRM enabled=%t", enabled)
 		}
+	}
+}
+
+func TestArchiveWidevineLicense(t *testing.T) {
+	const protection = `<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"`
+	const pssh = "<cenc:pssh>archive-init-data</cenc:pssh>"
+	manifest := protection + "/>" + protection + ">" + pssh + `<ms:laurl licenseUrl="old"/></ContentProtection>`
+	got := string(withArchiveLicense([]byte(manifest), "http://pi:5001/drm?a=1&b=2"))
+	if strings.Count(got, "http://pi:5001/drm?a=1&amp;b=2") != 2 || !strings.Contains(got, pssh) || strings.Contains(got, "old") {
+		t.Fatalf("unexpected archive licence metadata: %s", got)
 	}
 }

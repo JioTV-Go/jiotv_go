@@ -1446,7 +1446,11 @@ func GenerateM3UPlaylist(channels []television.Channel, hostURL, quality, splitC
 
 		archive := ""
 		if channel.IsCatchupAvailable {
-			source := hostURL + "/catchup/iptv/" + channel.ID + ".m3u8?utc={utc}"
+			ext := ".m3u8"
+			if kodiProps != "" {
+				ext = ".mpd"
+			}
+			source := hostURL + "/catchup/iptv/" + channel.ID + ext + "?utc={utc}"
 			archive = fmt.Sprintf(" catchup=\"default\" catchup-days=\"7\" catchup-source=%q", source)
 		}
 
