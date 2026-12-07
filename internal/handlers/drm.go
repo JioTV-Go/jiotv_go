@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"fmt"
+	"html"
 	"net/url"
 	"os"
 	"regexp"
@@ -786,7 +787,8 @@ func MpdHandler(c *fiber.Ctx) error {
 	// Record the upstream CDN clock so /dashtime can report it: the segment
 	// timeline in this MPD is stamped in CDN time, and players must sync to
 	// that clock to find the live edge.
-	if pt, ok := extractPublishTime(resBody); ok {
+	archiveLicense, _ := c.Locals("archiveLicense").(string)
+	if pt, ok := extractPublishTime(resBody); ok && archiveLicense == "" {
 		recordCdnPublishTime(pt)
 	}
 
@@ -798,7 +800,7 @@ func MpdHandler(c *fiber.Ctx) error {
 	// the DVR window before playback can start. Serving the clock from the
 	// server fixes this for every client (Shaka, IPTV apps, ExoPlayer...),
 	// not just the browser player.
-	if !bytes.Contains(resBody, []byte("<UTCTiming")) {
+	if archiveLicense == "" && !bytes.Contains(resBody, []byte("<UTCTiming")) {
 		utcTiming := fmt.Sprintf(
 			`<UTCTiming schemeIdUri="urn:mpeg:dash:utc:http-xsdate:2014" value="%s/dashtime"/>`,
 			localServerURL,
@@ -824,9 +826,31 @@ func MpdHandler(c *fiber.Ctx) error {
 		})
 	}
 
+	if archiveLicense != "" && c.Response().StatusCode() == fiber.StatusOK {
+		resBody = withArchiveLicense(resBody, archiveLicense)
+		c.Set(fiber.HeaderContentType, "application/dash+xml")
+	}
 	c.Response().SetBody(resBody)
 
 	return nil
+}
+
+// Keep the Widevine PSSH and point licence requests at this programme's proxy.
+var widevineElement = regexp.MustCompile(`(?is)<ContentProtection\b[^>]*schemeIdUri\s*=\s*["']urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed["'][^>]*?(?:/>|>.*?</ContentProtection\s*>)`)
+var manifestLicense = regexp.MustCompile(`(?is)<(?:[\w.-]+:)?laurl\b[^>]*?(?:/>|>.*?</(?:[\w.-]+:)?laurl\s*>)`)
+
+func withArchiveLicense(manifest []byte, license string) []byte {
+	return widevineElement.ReplaceAllFunc(manifest, func(element []byte) []byte {
+		tag := bytes.IndexByte(element, '>') + 1
+		body := ""
+		open := string(element[:tag])
+		if strings.HasSuffix(open, "/>") {
+			open = strings.TrimSuffix(open, "/>") + ">"
+		} else {
+			body = string(manifestLicense.ReplaceAll(element[tag:bytes.LastIndexByte(element, '<')], nil))
+		}
+		return []byte(open + body + `<ms:laurl xmlns:ms="urn:microsoft" licenseUrl="` + html.EscapeString(license) + `"/></ContentProtection>`)
+	})
 }
 
 // DashHandler
