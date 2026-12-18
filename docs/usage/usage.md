@@ -34,21 +34,23 @@ jiotv_go login [command options] [arguments...]
 
 #### DESCRIPTION
 
-The `login` command helps you to login to JioTV Go. It will ask for your JioTV credentials and save it to `jiotv_credentials_v2.json` file.
-
-If you want to change your credentials, you can use the `login` command again. It will overwrite the existing credentials.
+The `login` command helps you manage sign-in credentials for JioTV, Zee5, and JioHotstar independently. In addition to the CLI, you can sign in to any combination of providers from the web interface at `http://localhost:5001/`.
 
 #### COMMANDS
 
-- `otp`, `o`: Login with OTP
-- `reset`, `logout`, `lo`: Reset credentials. This will delete the existing credentials.
+- `otp`, `o`: Login to JioTV with mobile OTP
+- `reset`, `logout`, `lo`: Logout from JioTV by clearing JioTV credentials
+- `zee5`, `z`: Manage independent Zee5 authentication (mobile OTP or email OTP)
+- `jiohotstar`, `jh`, `hotstar`: Manage independent JioHotstar web authentication (mobile OTP)
 - `help`, `h`: Shows a list of commands or help for one command
 
 ### otp (o)
 
 #### USAGE
 
+```shell
 jiotv_go login otp
+```
 
 #### DESCRIPTION
 
@@ -58,11 +60,51 @@ The `otp` command helps you to login to JioTV Go with OTP. It will ask for your 
 
 #### USAGE
 
+```shell
 jiotv_go login reset
+```
 
 #### DESCRIPTION
 
-The `reset` command helps you to reset your credentials. This will delete the existing credentials. You have to login again to use JioTV Go.
+The `reset` command clears your saved JioTV credentials without affecting any Zee5 or JioHotstar session.
+
+### zee5 (z)
+
+#### USAGE
+
+```shell
+jiotv_go login zee5
+jiotv_go login zee5 otp
+jiotv_go login zee5 logout
+```
+
+#### DESCRIPTION
+
+Manage independent Zee5 authentication alongside or separately from JioTV and JioHotstar:
+
+- `jiotv_go login zee5` (or `jiotv_go login zee5 otp` / `jiotv_go l z`): Prompts for a Zee5 mobile number (with or without `+91`) or email address, sends a Zee5 OTP, verifies the code, and persists your Zee5 tokens.
+- `jiotv_go login zee5 logout` (or `jiotv_go login zee5 reset`): Clears your saved Zee5 credentials without signing you out of JioTV or JioHotstar.
+
+From the web interface, open **Login** (or **Accounts** when already signed in to a provider), switch to the **Zee5** tab, and enter either a mobile number or an email address in the single **Mobile Number or Email** field.
+
+### jiohotstar (jh, hotstar)
+
+#### USAGE
+
+```shell
+jiotv_go login jiohotstar
+jiotv_go login jiohotstar otp
+jiotv_go login jiohotstar logout
+```
+
+#### DESCRIPTION
+
+Manage independent JioHotstar web authentication alongside or separately from JioTV and Zee5:
+
+- `jiotv_go login jiohotstar` (or `jiotv_go login jiohotstar otp` / `jiotv_go l jh`): Prompts for a 10-digit Indian mobile number (`+91` optional), requests a JioHotstar web OTP, verifies the code, and persists your JioHotstar session token and cookies.
+- `jiotv_go login jiohotstar logout` (or `jiotv_go login jiohotstar reset`): Clears your saved JioHotstar credentials without signing you out of JioTV or Zee5.
+
+From the web interface, open **Login** (or **Accounts** when already signed in), switch to the **JioHotstar** tab, and enter your 10-digit mobile number.
 
 ## 2. Serve Command
 

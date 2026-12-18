@@ -12,46 +12,202 @@
         overflow-y: hidden;
       }
 
-      .flowplayer .fp-ui [role="button"]:focus,
-      .flowplayer .fp-play:focus,
-      .flowplayer .fp-pause:focus {
+      .shaka-video-container button:focus-visible,
+      .shaka-controls-container button:focus-visible,
+      .shaka-controls-container [role="button"]:focus {
         outline: 2px solid #2b7de9;
         outline-offset: 2px;
       }
+
+      .shaka-video-container .material-icons-round {
+        font-size: 28px !important;
+      }
+
+      /* Unmute button styling */
+      .unmute-overlay {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 1000;
+        background: rgba(43, 125, 233, 0.92);
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 80px;
+        height: 80px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      }
+
+      .unmute-overlay:hover {
+        background: rgba(43, 125, 233, 1);
+        transform: translate(-50%, -50%) scale(1.1);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+      }
+
+      .unmute-overlay svg {
+        width: 32px;
+        height: 32px;
+        fill: currentColor;
+      }
+
+      .unmute-overlay.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #player-error-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: rgba(0, 0, 0, 0.88);
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+
+      #player-error-overlay .overlay-card {
+        max-width: 420px;
+        padding: 20px 24px;
+        border-radius: 12px;
+        background: rgba(30, 41, 59, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+
+      #player-error-overlay h3 {
+        margin: 0 0 8px;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      #player-error-overlay p {
+        margin: 0;
+        font-size: 14px;
+        color: #cbd5e1;
+        line-height: 1.5;
+      }
     </style>
-    <link rel="stylesheet" href="/static/external/flowplayer.css" />
-    <script src="/static/external/flowplayer.min.js"></script>
-    <script src="/static/external/hls.min.js"></script>
-    <script src="/static/external/qsel.min.js"></script>
-    <script src="/static/external/asel.min.js"></script>
-    <script src="/static/external/keyboard.min.js"></script>
+    <script src="/static/external/shaka-player.ui.js"></script>
+    <link rel="stylesheet" href="/static/external/shaka-player-controls.css" />
   </head>
 
   <body>
-    <div id="jiotv_go_player"></div>
-    <script>
-      var player = flowplayer("#jiotv_go_player", {
-        src: "{{ .play_url }}",
-        auto_orient: true,
-        live: {{if .is_catchup}}false{{else}}true{{end}},
-        seekable: {{if .is_catchup}}true{{else}}false{{end}},
-        retry: {{if .is_catchup}}false{{else}}true{{end}},
-        autoplay: {{if .autoplay_fallback}}true{{else}}false{{end}},
-        muted: {{if .autoplay_fallback}}true{{else}}false{{end}},
-        qsel: {},
-        asel: {},
-        hlsjs: {
-            // Disable capping level to player size to allow high quality on small screens
-            capLevelToPlayerSize: false,
-            // Try to start with best quality if possible (auto mode usually does this based on bandwidth)
-            startLevel: -1
-        },
-        ui: flowplayer.ui.USE_THIN_CONTROLBAR,
-      });
+    <div data-shaka-player-container>
+      <video
+        autoplay
+        data-shaka-player
+        id="jiotv_go_player"
+        style="width: 100%; height: 100%"
+      ></video>
 
-      function initDpadRemoteSupport() {
-        const playerRoot = document.querySelector(".flowplayer");
-        if (!playerRoot) {
+      <button
+        id="unmute-btn"
+        class="unmute-overlay hidden"
+        title="Click to unmute"
+        aria-label="Click to unmute"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+          <path
+            d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <div id="player-error-overlay" role="alert">
+      <div class="overlay-card">
+        <h3 id="player-error-title"></h3>
+        <p id="player-error-message"></p>
+      </div>
+    </div>
+
+    <script>
+      const playUrl = "{{ .play_url }}";
+      const isCatchup = {{if .is_catchup}}true{{else}}false{{end}};
+      const autoplayFallback = {{if .autoplay_fallback}}true{{else}}false{{end}};
+
+      function showPlayerErrorOverlay(title, message) {
+        try {
+          const video = document.getElementById("jiotv_go_player");
+          if (video && typeof video.pause === "function") {
+            video.pause();
+          }
+        } catch (err) {}
+        const titleEl = document.getElementById("player-error-title");
+        const msgEl = document.getElementById("player-error-message");
+        const overlay = document.getElementById("player-error-overlay");
+        if (titleEl) titleEl.textContent = title;
+        if (msgEl) msgEl.textContent = message;
+        if (overlay) overlay.style.display = "flex";
+      }
+
+      function decodeErrorBody(rawBody) {
+        if (!rawBody) {
+          return "";
+        }
+        if (typeof rawBody === "string") {
+          return rawBody;
+        }
+        if (
+          typeof TextDecoder !== "undefined" &&
+          (rawBody instanceof ArrayBuffer ||
+            ArrayBuffer.isView(rawBody) ||
+            typeof rawBody.byteLength === "number")
+        ) {
+          try {
+            return new TextDecoder().decode(rawBody);
+          } catch (err) {}
+        }
+        return "";
+      }
+
+      function handleZee5ForbiddenError(shakaError) {
+        if (
+          !shakaError ||
+          typeof shaka === "undefined" ||
+          shakaError.code !== shaka.util.Error.Code.BAD_HTTP_STATUS ||
+          !Array.isArray(shakaError.data)
+        ) {
+          return false;
+        }
+
+        const reqUrl = String(shakaError.data[0] || "");
+        const statusCode = Number(shakaError.data[1]);
+        if (
+          statusCode !== 403 ||
+          (!reqUrl.includes("zee5") && !playUrl.includes("zee5"))
+        ) {
+          return false;
+        }
+
+        let detail = "Zee5 subscription required to play this channel.";
+        const bodyText = decodeErrorBody(shakaError.data[2]);
+        if (bodyText) {
+          try {
+            const parsed = JSON.parse(bodyText);
+            if (parsed && parsed.message) {
+              detail = parsed.message;
+            }
+          } catch (err) {}
+        }
+        showPlayerErrorOverlay("Subscription required", detail);
+        return true;
+      }
+
+      function initDpadRemoteSupport(video) {
+        const playerContainer =
+          document.querySelector(".shaka-video-container") ||
+          document.querySelector("[data-shaka-player-container]");
+        if (!playerContainer) {
           return false;
         }
 
@@ -62,83 +218,72 @@
           );
         };
 
-        const isActivateKey = (event) => {
-          return event.key === "Enter" || event.key === " " || [13, 32].includes(event.keyCode);
-        };
-
         const isMediaToggleKey = (event) => {
-          return event.key === "MediaPlayPause" || [179, 415, 19].includes(event.keyCode);
+          return (
+            event.key === "MediaPlayPause" || [179, 415, 19].includes(event.keyCode)
+          );
         };
 
         const getFocusableControls = () => {
           const controls = Array.from(
-            playerRoot.querySelectorAll(
-              '.fp-ui [role="button"], .fp-ui .fp-play, .fp-ui .fp-pause'
+            playerContainer.querySelectorAll(
+              '.shaka-controls-container button:not(.shaka-hidden), .shaka-controls-container [role="button"]'
             )
           );
           controls.forEach((control) => {
-            if (!control.hasAttribute("tabindex") || control.getAttribute("tabindex") === "-1") {
+            if (
+              !control.hasAttribute("tabindex") ||
+              control.getAttribute("tabindex") === "-1"
+            ) {
               control.setAttribute("tabindex", "0");
             }
           });
           return controls;
         };
 
-        const getPlayPauseControl = () => {
-          return (
-            playerRoot.querySelector('.fp-ui .fp-pause') ||
-            playerRoot.querySelector('.fp-ui .fp-play')
-          );
-        };
-
         const focusPlayPauseControl = () => {
           const controls = getFocusableControls();
-          const target = getPlayPauseControl() || controls[0];
+          const target =
+            playerContainer.querySelector(".shaka-small-play-button") ||
+            playerContainer.querySelector(".shaka-play-button") ||
+            controls[0];
           if (!target) {
             return false;
           }
 
-          playerRoot.classList.add("is-hovered");
+          playerContainer.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
           target.focus();
           return true;
         };
 
-        const isInsidePlayer = (element) => {
-          return !!(element && element.closest && element.closest(".flowplayer"));
+        const isInsideControls = (element) => {
+          return !!(
+            element &&
+            element.closest &&
+            element.closest(".shaka-controls-container")
+          );
         };
 
         document.addEventListener("keydown", (event) => {
           if (isMediaToggleKey(event)) {
             event.preventDefault();
-            player.togglePlay();
+            if (video.paused) {
+              video.play().catch(() => {});
+            } else {
+              video.pause();
+            }
             focusPlayPauseControl();
             return;
           }
 
-          if (isArrowKey(event) && !isInsidePlayer(document.activeElement)) {
+          if (isArrowKey(event) && !isInsideControls(document.activeElement)) {
             if (focusPlayPauseControl()) {
               event.preventDefault();
               event.stopPropagation();
             }
-            return;
-          }
-
-          if (!isActivateKey(event)) {
-            return;
-          }
-
-          const activeElement = document.activeElement;
-          if (
-            activeElement &&
-            activeElement.matches &&
-            activeElement.matches('.flowplayer .fp-ui .fp-play, .flowplayer .fp-ui .fp-pause')
-          ) {
-            event.preventDefault();
-            activeElement.dispatchEvent(new MouseEvent("click", { bubbles: true }));
           }
         });
 
-        // Some TV browsers do not support Tab navigation, so seed focus once controls exist.
         setTimeout(() => {
           getFocusableControls();
         }, 300);
@@ -146,30 +291,145 @@
         return true;
       }
 
-      let dpadRetryCount = 0;
-      const dpadInitTimer = setInterval(() => {
-        if (initDpadRemoteSupport() || dpadRetryCount > 12) {
-          clearInterval(dpadInitTimer);
+      window.showPlayerErrorOverlay = showPlayerErrorOverlay;
+      window.handleZee5ForbiddenError = handleZee5ForbiddenError;
+
+      document.addEventListener("shaka-ui-loaded", async () => {
+        const video = document.getElementById("jiotv_go_player");
+        const ui = video && video["ui"];
+        if (!video || !ui) {
           return;
         }
-        dpadRetryCount += 1;
-      }, 200);
 
-      player.on(flowplayer.events.FULLSCREEN_ENTER, (e) => {
-        // rotate to landscape on mobile devices
-        if (screen.orientation) {
-          screen.orientation.lock("landscape").catch((e) => {
-            if (e.name === "NotSupportedError") {
-              // ignore
-            } else {
-              console.error(e);
-            }
+        ui.configure({
+          controlPanelElements: isCatchup
+            ? [
+                "play_pause",
+                "rewind",
+                "fast_forward",
+                "time_and_duration",
+                "spacer",
+                "mute",
+                "volume",
+                "quality",
+                "fullscreen",
+                "overflow_menu",
+              ]
+            : [
+                "play_pause",
+                "time_and_duration",
+                "spacer",
+                "mute",
+                "volume",
+                "quality",
+                "fullscreen",
+                "overflow_menu",
+              ],
+          overflowMenuButtons: [
+            "captions",
+            "language",
+            "picture_in_picture",
+            "playback_rate",
+            "cast",
+          ],
+          seekBarColors: {
+            base: "rgba(43, 125, 233, 0.3)",
+            buffered: "rgba(43, 125, 233, 0.5)",
+            played: "rgb(43, 125, 233)",
+          },
+          volumeBarColors: {
+            base: "rgba(43, 125, 233, 0.3)",
+            level: "rgb(43, 125, 233)",
+          },
+        });
+
+        const controls = ui.getControls();
+        const player = controls.getPlayer();
+        window.player = player;
+
+        player.configure({
+          abr: {
+            // Allow full resolution streams even inside compact player frames.
+            restrictToElementSize: false,
+          },
+          streaming: {
+            retryParameters: {
+              maxAttempts: isCatchup ? 2 : 4,
+              backoffFactor: 1.5,
+              timeout: 30000,
+            },
+            bufferingGoal: isCatchup ? 20 : 12,
+            rebufferingGoal: 2,
+            bufferBehind: isCatchup ? 30 : 15,
+          },
+        });
+
+        player.addEventListener("error", (event) => {
+          const detail = event && event.detail;
+          if (!handleZee5ForbiddenError(detail)) {
+            console.error("Shaka HLS error event", detail);
+          }
+        });
+
+        const unmuteBtn = document.getElementById("unmute-btn");
+        const updateUnmuteButton = () => {
+          if (!unmuteBtn) {
+            return;
+          }
+          if (video.muted) {
+            unmuteBtn.classList.remove("hidden");
+          } else {
+            unmuteBtn.classList.add("hidden");
+          }
+        };
+
+        if (unmuteBtn) {
+          unmuteBtn.addEventListener("click", () => {
+            video.muted = false;
+            video.volume = 0.8;
+            updateUnmuteButton();
           });
         }
+        video.addEventListener("volumechange", updateUnmuteButton);
+
+        video.muted = autoplayFallback;
+
+        try {
+          await player.load(playUrl);
+          try {
+            await video.play();
+          } catch (autoplayErr) {
+            if (!video.muted) {
+              console.warn("Autoplay blocked, retrying muted", autoplayErr);
+              video.muted = true;
+              try {
+                await video.play();
+              } catch (retryErr) {
+                console.warn("Muted autoplay retry failed", retryErr);
+              }
+            }
+          }
+        } catch (err) {
+          if (!handleZee5ForbiddenError(err)) {
+            console.error("Error loading HLS stream", err);
+          }
+        }
+
+        updateUnmuteButton();
+        initDpadRemoteSupport(video);
       });
-      player.on(flowplayer.events.FULLSCREEN_EXIT, (e) => {
-        // release orientation lock on mobile devices
-        if (screen.orientation) {
+
+      document.addEventListener("fullscreenchange", () => {
+        if (!screen.orientation) {
+          return;
+        }
+        if (document.fullscreenElement) {
+          screen.orientation.lock("landscape").catch((err) => {
+            if (err && err.name !== "NotSupportedError") {
+              console.error(err);
+            }
+          });
+        } else {
           screen.orientation.unlock();
         }
       });

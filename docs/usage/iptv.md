@@ -69,7 +69,7 @@ JioTV Go offers a convenient M3U playlist endpoint to enhance your IPTV experien
    http://localhost:5001/playlist.m3u?sub=hide
    ```
 
-   This is the playlist equivalent of the "Hide channels requiring a separate subscription" checkbox on the home page. Use `sub=only` for the inverse, a playlist containing nothing but the channels that need a subscription.
+   This is the playlist equivalent of the "Hide channels requiring a separate subscription" checkbox on the home page (covering `JioTV Subscription`, `Zee5 Subscription`, and `JioHotstar Subscription` channels). Use `sub=only` for the inverse, a playlist containing nothing but the channels that need a subscription.
 
    Any other value, including leaving `sub` out entirely, returns the full playlist.
 

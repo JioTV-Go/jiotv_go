@@ -10,13 +10,14 @@ We have video tutorials for [Windows](https://youtu.be/BnNTYTSvVBc), and [Androi
 
 ## Features 🌟
 
-- 📺 Stream Live TV channels, just like in the JioTV Android app.
+- 📺 Stream Live TV channels from JioTV, Zee5, and JioHotstar seamlessly in one unified channel guide (preferring JioTV on overlapping channels; Zee5 live streams use Zee5's Android API and JioHotstar streams use JioHotstar's web playback API).
+- 🏷️ Clear provider subscription badges (`JioTV Subscription`, `Zee5 Subscription`, and `JioHotstar Subscription`) with optional filtering.
 - 🎬 M3U playlist support for IPTV.
 - 🌐 Web interface for watching Live TV.
-- 📅 EPG (Electronic Program Guide) support in compressed GZipped XML or JSON format.
+- 📅 EPG (Electronic Program Guide) support in compressed GZipped XML or JSON format (including Now Playing EPG for Zee5 channels).
 - 🎥 Quality selection (Low, Medium, High) supported.
 - ⚙️ Configurable port and host.
-- 🔐 Authentication using Jio number with OTP.
+- 🔐 Independent authentication: JioTV mobile OTP, Zee5 mobile or email OTP (`jiotv_go login zee5`), and JioHotstar mobile OTP (`jiotv_go login jiohotstar`) via Web UI or CLI.
 - 👥 Support for multiple clients simultaneously.
 - 🚀 Written in Go, ensuring it's fast, lightweight, and portable.
 - 💻 Command-line interface for server management and self-update.

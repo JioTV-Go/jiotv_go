@@ -52,6 +52,21 @@ type JioTVServerConfig struct {
 // It then configures the Fiber app with middleware and routes.
 // It starts listening on the provided host and port.
 // Returns an error if listening fails.
+// registerStaticRoutes mounts embedded static assets and disables stale caching
+// on internal CSS/JS so updated styles and scripts revalidate after rebuilds.
+func registerStaticRoutes(app *fiber.App) {
+	app.Use("/static/internal", func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderCacheControl, "no-cache")
+		return c.Next()
+	})
+
+	app.Use("/static", filesystem.New(filesystem.Config{
+		Root:       http.FS(web.GetStaticFiles()),
+		PathPrefix: "static",
+		Browse:     false,
+	}))
+}
+
 func JioTVServer(jiotvServerConfig JioTVServerConfig) error {
 	// Config, Logger and Store are assumed to be initialized in main.go
 
@@ -92,11 +107,7 @@ func JioTVServer(jiotvServerConfig JioTVServerConfig) error {
 		Output:   utils.Log.Writer(),
 	}))
 
-	app.Use("/static", filesystem.New(filesystem.Config{
-		Root:       http.FS(web.GetStaticFiles()),
-		PathPrefix: "static",
-		Browse:     false,
-	}))
+	registerStaticRoutes(app)
 
 	// Handle all /out/* routes
 	app.Use("/out/", handlers.SLHandler)
@@ -107,7 +118,22 @@ func JioTVServer(jiotvServerConfig JioTVServerConfig) error {
 	app.Get("/", handlers.IndexHandler)
 	app.Post("/login/sendOTP", handlers.LoginSendOTPHandler)
 	app.Post("/login/verifyOTP", handlers.LoginVerifyOTPHandler)
+	app.Post("/login/zee5/sendOTP", handlers.Zee5SendOTPHandler)
+	app.Post("/login/zee5/verifyOTP", handlers.Zee5VerifyOTPHandler)
+	app.Post("/login/jiohotstar/sendOTP", handlers.JioHotstarSendOTPHandler)
+	app.Post("/login/jiohotstar/verifyOTP", handlers.JioHotstarVerifyOTPHandler)
+	app.Post("/login/jiohotstar/logoutDevice", handlers.JioHotstarLogoutDeviceHandler)
 	app.Get("/logout", handlers.LogoutHandler)
+	app.Get("/logout/zee5", handlers.Zee5LogoutHandler)
+	app.Get("/logout/jiohotstar", handlers.JioHotstarLogoutHandler)
+	app.Get("/zee5/render.m3u8", handlers.Zee5RenderHandler)
+	app.Get("/zee5/render.seg", handlers.Zee5RenderSegmentHandler)
+	app.Get("/zee5/render.key", handlers.Zee5RenderKeyHandler)
+	app.Get("/jiohotstar/render.m3u8", handlers.JioHotstarRenderHandler)
+	app.Get("/jiohotstar/render.seg", handlers.JioHotstarRenderSegmentHandler)
+	app.Get("/jiohotstar/render.mpd", handlers.JioHotstarMpdHandler)
+	app.Use("/jiohotstar/render.dash", handlers.JioHotstarDashHandler)
+	app.Post("/jiohotstar/drm", handlers.JioHotstarDRMKeyHandler)
 	app.Get("/live/mpd/:channelID", handlers.LiveManifestMpdHandler)
 	app.Post("/live/key/:channelID", handlers.LiveManifestKeyHandler)
 	app.Get("/live/:id", handlers.LiveHandler)

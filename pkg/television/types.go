@@ -36,7 +36,9 @@ type Channel struct {
 	// is_premium is set on many freely playable channels and mispredicts
 	// roughly one in five, while business_type=="premium" matched playability
 	// exactly across a sample covering all four business types.
-	RequiresSubscription bool `json:"requiresSubscription"`
+	RequiresSubscription bool   `json:"requiresSubscription"`
+	SubscriptionProvider string `json:"subscriptionProvider,omitempty"`
+	Source               string `json:"source,omitempty"`
 }
 
 // businessTypePremium is the business_type value marking channels that need a
@@ -57,7 +59,11 @@ func (c *Channel) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	c.ID = strconv.Itoa(aux.ID)
+	c.Source = "jiotv"
 	c.RequiresSubscription = strings.EqualFold(strings.TrimSpace(aux.BusinessType), businessTypePremium)
+	if c.RequiresSubscription {
+		c.SubscriptionProvider = "jiotv"
+	}
 	return nil
 }
 

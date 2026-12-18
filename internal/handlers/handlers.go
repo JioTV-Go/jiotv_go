@@ -19,9 +19,12 @@ import (
 	"github.com/jiotv-go/jiotv_go/v3/internal/constants/headers"
 	"github.com/jiotv-go/jiotv_go/v3/internal/constants/urls"
 	internalUtils "github.com/jiotv-go/jiotv_go/v3/internal/utils"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/jiohotstar"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/secureurl"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/store"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/television"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/utils"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/zee5"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/proxy"
@@ -173,6 +176,7 @@ func isCustomChannel(channelID string) bool {
 
 // IndexHandler handles the index page for `/` route
 func IndexHandler(c *fiber.Ctx) error {
+	c.Set(fiber.HeaderCacheControl, "no-store")
 	// Get all channels
 	channels, err := television.Channels()
 	if err != nil {
@@ -200,14 +204,24 @@ func IndexHandler(c *fiber.Ctx) error {
 		}
 	}
 
+	jioLoggedIn := store.KVS != nil && utils.CheckLoggedIn()
+	zee5LoggedIn := store.KVS != nil && zee5.IsLoggedIn()
+	jioHotstarLoggedIn := store.KVS != nil && jiohotstar.IsLoggedIn()
+
 	// Context data for index page
 	indexContext := fiber.Map{
-		"Title":            Title,
-		"Channels":         nil,
-		"PremiumProviders": premiumProviders,
-		"IsNotLoggedIn":    !utils.CheckLoggedIn(),
-		"Categories":       television.CategoryMap,
-		"Languages":        television.LanguageMap,
+		"Title":                    Title,
+		"Channels":                 nil,
+		"PremiumProviders":         premiumProviders,
+		"IsNotLoggedIn":            !jioLoggedIn && !zee5LoggedIn && !jioHotstarLoggedIn,
+		"IsJioLoggedIn":            jioLoggedIn,
+		"JioTVUserIdentifier":      utils.GetJioTVUserIdentifier(),
+		"IsZee5LoggedIn":           zee5LoggedIn,
+		"Zee5UserIdentifier":       zee5.GetUserIdentifier(),
+		"IsJioHotstarLoggedIn":     jioHotstarLoggedIn,
+		"JioHotstarUserIdentifier": jiohotstar.GetUserIdentifier(),
+		"Categories":               television.CategoryMap,
+		"Languages":                television.LanguageMap,
 		"Qualities": map[string]string{
 			"auto":   "Quality (Auto)",
 			"high":   "High",
@@ -595,6 +609,17 @@ func LiveHandler(c *fiber.Ctx) error {
 		return c.Redirect(channel.URL, fiber.StatusFound)
 	}
 
+	if zee5.IsZee5ChannelID(id) {
+		if strings.TrimSpace(c.Params("quality")) != "" {
+			return liveZee5Redirect(c, id, c.Params("quality"))
+		}
+		return liveZee5Redirect(c, id, "")
+	}
+
+	if jiohotstar.IsJioHotstarChannelID(id) {
+		return liveJioHotstarRedirect(c, id, c.Params("quality"))
+	}
+
 	// For regular JioTV channels, ensure tokens are fresh before making API call
 	if err := EnsureFreshTokens(); err != nil {
 		utils.Log.Printf("Failed to ensure fresh tokens: %v", err)
@@ -646,6 +671,17 @@ func LiveQualityHandler(c *fiber.Ctx) error {
 		}
 		// For custom channels, redirect directly to the m3u8 URL (no render pipeline needed)
 		return c.Redirect(channel.URL, fiber.StatusFound)
+	}
+
+	if zee5.IsZee5ChannelID(id) {
+		if strings.TrimSpace(c.Params("quality")) != "" {
+			return liveZee5Redirect(c, id, c.Params("quality"))
+		}
+		return liveZee5Redirect(c, id, "")
+	}
+
+	if jiohotstar.IsJioHotstarChannelID(id) {
+		return liveJioHotstarRedirect(c, id, quality)
 	}
 
 	// For regular JioTV channels, ensure tokens are fresh before making API call
@@ -1066,7 +1102,9 @@ func RenderTSHandler(c *fiber.Ctx) error {
 
 func setChannelPlaybackURLs(channels []television.Channel, hostURL string) {
 	for i := range channels {
-		if EnableDRM && utils.ContainsString(channels[i].ID, drmList) {
+		useDRMRoute := EnableDRM && ((jiohotstar.IsJioHotstarChannelID(channels[i].ID) && channels[i].RequiresSubscription) ||
+			(!zee5.IsZee5ChannelID(channels[i].ID) && !jiohotstar.IsJioHotstarChannelID(channels[i].ID) && utils.ContainsString(channels[i].ID, drmList)))
+		if useDRMRoute {
 			channels[i].URL = fmt.Sprintf("%s/live/mpd/%s", hostURL, channels[i].ID)
 			channels[i].KeyURL = fmt.Sprintf("%s/live/key/%s", hostURL, channels[i].ID)
 			continue
@@ -1272,21 +1310,25 @@ func PlayHandler(c *fiber.Ctx) error {
 		quality = "auto"
 	}
 
-	// Ensure tokens are fresh before making API call for DRM channels
-	if err := EnsureFreshTokens(); err != nil {
-		utils.Log.Printf("Failed to ensure fresh tokens: %v", err)
-		// Continue with the request - tokens might still work or it might be a custom channel
+	// Ensure tokens are fresh before making API call for JioTV channels
+	if !isCustomChannel(id) && !zee5.IsZee5ChannelID(id) && !jiohotstar.IsJioHotstarChannelID(id) {
+		if err := EnsureFreshTokens(); err != nil {
+			utils.SafeLogf("Failed to ensure fresh tokens: %v", err)
+			// Continue with the request - tokens might still work
+		}
 	}
 
 	var player_url string
-	if EnableDRM {
+	if jiohotstar.IsJioHotstarChannelID(id) {
+		player_url = "/mpd/" + id + "?q=" + quality
+	} else if EnableDRM {
 		// Sony channels should always use DRM player for consistency
 		// This avoids routing issues and 403 errors from mixed player usage
 		// While SONY_LIST was deprecated and its contents merged with drmList,
 		// we keep the check in case this needs to be reverted
 		if utils.ContainsString(id, drmList) {
 			player_url = "/mpd/" + id + "?q=" + quality
-		} else if isCustomChannel(id) {
+		} else if isCustomChannel(id) || zee5.IsZee5ChannelID(id) {
 			player_url = "/player/" + id + "?q=" + quality
 		} else {
 			player_url = "/mpd/" + id + "?q=" + quality
@@ -1295,7 +1337,8 @@ func PlayHandler(c *fiber.Ctx) error {
 		player_url = "/player/" + id + "?q=" + quality
 	}
 	playerURLJSON, _ := json.Marshal(player_url)
-	internalUtils.SetCacheHeader(c, 3600)
+	// Dynamic player route selection (DRM vs HLS, tokens, config) must never be pinned by browser cache.
+	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.Render("views/play", fiber.Map{
 		"Title":         Title,
 		"player_url":    player_url,
@@ -1309,7 +1352,7 @@ func PlayerHandler(c *fiber.Ctx) error {
 	id := c.Params("id")
 	quality := c.Query("q")
 	play_url := utils.BuildHLSPlayURL(quality, id)
-	internalUtils.SetCacheHeader(c, 3600)
+	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.Render("views/player_hls", fiber.Map{
 		"play_url": play_url,
 	})
@@ -1387,7 +1430,9 @@ func GenerateM3UPlaylist(channels []television.Channel, hostURL, quality, splitC
 		var channelURL string
 		var kodiProps string
 
-		if EnableDRM && utils.ContainsString(channel.ID, drmList) {
+		useDRMPlaylist := EnableDRM && ((jiohotstar.IsJioHotstarChannelID(channel.ID) && channel.RequiresSubscription) ||
+			(!zee5.IsZee5ChannelID(channel.ID) && !jiohotstar.IsJioHotstarChannelID(channel.ID) && utils.ContainsString(channel.ID, drmList)))
+		if useDRMPlaylist {
 			if quality != "" {
 				channelURL = fmt.Sprintf("%s/live/mpd/%s?q=%s", hostURL, channel.ID, quality)
 			} else {

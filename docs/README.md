@@ -10,7 +10,8 @@ JioTV Go, an exciting project that allows you to stream Live TV channels on the 
 - 📅 EPG (Electronic Program Guide) support in compressed GZipped XML or JSON format.
 - 🎥 Quality selection (Low, Medium, High) supported.
 - ⚙️ Configurable port and host.
-- 🔐 Authentication using Jio number with OTP.
+- 🔐 Independent authentication for JioTV (mobile OTP), Zee5 (mobile OTP or email OTP), and JioHotstar (mobile OTP), with **Accounts** status management.
+- 🧩 Unified live channel guide across JioTV, Zee5, and JioHotstar (with JioTV preference on overlapping channels) plus `JioTV Subscription`, `Zee5 Subscription`, and `JioHotstar Subscription` channel pills.
 - 👥 Support for multiple clients simultaneously.
 - 🚀 Written in Go, ensuring it's fast, lightweight, and portable.
 - 💻 Command-line interface for server management and self-update.

@@ -79,6 +79,28 @@ jiotv_go-linux-{arch} update
 
 Press `Ctrl + C` in the terminal where you have started JioTV Go.
 
+## How do I sign in with Zee5 and watch Zee5 live channels?
+
+Zee5 authentication is independent of JioTV: you can sign in to Zee5 only, JioTV only, or both together.
+
+- **Web UI**: Click **Login** (or open the **Accounts** menu in the top bar), switch to the **Zee5** tab, enter either a mobile number or an email address, and verify the code.
+- **CLI**: Run `jiotv_go login zee5` to sign in with mobile number or email OTP, or `jiotv_go login zee5 logout` to clear Zee5 credentials.
+
+Zee5 live channels appear alongside other channels in the web guide and `/playlist.m3u` using Zee5's Android playback API (supporting free ad-supported Zee5 channels without a subscription as well as subscription channels with an active Zee5 account). When a channel such as a news channel exists on both platforms and JioTV is active, JioTV Go prefers the JioTV stream so duplicates do not clutter the list and shared free channels stream via JioTV. If you sign in with Zee5 only, Zee5 channels are listed directly so overlapping channels remain playable.
+
+## What do "JioTV Subscription", "Zee5 Subscription", and "JioHotstar Subscription" badges mean?
+
+Channels that require a paid pack on their respective platform display a `JioTV Subscription`, `Zee5 Subscription`, or `JioHotstar Subscription` pill on their card and warn before playback if your account may lack that entitlement. Use the **Hide channels requiring a separate subscription** checkbox (or `?sub=hide` on M3U playlists) to filter them out.
+
+## How do I sign in with JioHotstar and which live channels are available?
+
+JioHotstar authentication uses JioHotstar's web OTP API independently of JioTV and Zee5:
+
+- **Web UI**: Click **Login** (or open the **Accounts** menu in the top bar), switch to the **JioHotstar** tab, enter your 10-digit Indian mobile number (`+91` optional), and verify the OTP.
+- **CLI**: Run `jiotv_go login jiohotstar` to sign in with mobile OTP, or `jiotv_go login jiohotstar logout` to clear JioHotstar credentials.
+
+JioHotstar exposes its 24×7 linear TV channels (including *Star Sports 1*, *Star Sports Hindi 1*, *Star Sports 2*, *Star Sports Select HD1/HD2*, *StarPlus*, *Star Bharat*, *Star Gold*, *Star Utsav*, regional *Star Vijay* / *Star Maa* / *Star Jalsha* / *Star Pravah* / *Star Suvarna* / *Asianet* channels, and live news channels). Overlapping channels (such as *News18* and *CNBC* feeds) prefer JioTV automatically when JioTV is signed in, while JioHotstar-only sign-in keeps all playable JioHotstar channels available. Note that JioHotstar's `/in/browse/category/star-sports-*` category pages and thematic 24×7 show/clip loops are excluded; only real linear broadcast TV channels (`/in/tv/<channel>/<id>/live/watch`, `content_type=live_tv`, plus `NEWS_LIVE`) are listed. If your account hits JioHotstar's concurrent device limit during OTP login, the web UI and CLI list your logged-in devices and let you pick which one to log out before completing sign-in.
+
 ## How do I Uninstall JioTV Go completely?
 
 Simply delete all files related to JioTV Go. If you have installed JioTV Go using Docker, then delete the Docker image. If you have installed JioTV Go via pre-built binaries, then delete the binary file. 

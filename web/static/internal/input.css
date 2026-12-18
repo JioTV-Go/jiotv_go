@@ -131,6 +131,12 @@ a.card[data-channel-id]:focus-visible {
 /* Logo tile: neutral surface that keeps dark and light logos legible */
 .logo-tile {
   background-color: var(--logo-tile);
+  object-fit: contain;
+}
+/* Zee5 channel_square fallback assets and white transparent PNGs need a dark tile */
+.logo-tile[src*="channel_square"],
+.logo-tile.logo-tile-dark {
+  background-color: oklch(0.22 0.04 257);
 }
 
 /* TV-remote / keyboard focus indicator: thick, high-contrast, always visible */
