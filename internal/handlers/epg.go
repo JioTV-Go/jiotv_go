@@ -12,7 +12,9 @@ import (
 	"github.com/jiotv-go/jiotv_go/v3/internal/constants/urls"
 	internalUtils "github.com/jiotv-go/jiotv_go/v3/internal/utils"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/epg"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/jiohotstar"
 	pkgUtils "github.com/jiotv-go/jiotv_go/v3/pkg/utils"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/zee5"
 	"github.com/valyala/fasthttp"
 )
 
@@ -50,15 +52,33 @@ func WebEPGHandler(c *fiber.Ctx) error {
 		channelID = channelID[2:]
 	}
 
-	channelIntID, err := strconv.Atoi(channelID)
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid channel ID")
-	}
-
 	// Get offset from URL
 	offset, err := strconv.Atoi(c.Params("offset"))
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid offset")
+	}
+
+	if zee5.IsZee5ChannelID(channelID) {
+		body, statusCode, zErr := zee5FetchEPGFunc(channelID, offset)
+		if zErr != nil {
+			return zErr
+		}
+		c.Status(statusCode)
+		c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+		c.Response().Header.Del(fiber.HeaderServer)
+		return c.Send(body)
+	}
+
+	if jiohotstar.IsJioHotstarChannelID(channelID) {
+		c.Status(fiber.StatusOK)
+		c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+		c.Response().Header.Del(fiber.HeaderServer)
+		return c.SendString(`{"epg":[]}`)
+	}
+
+	channelIntID, err := strconv.Atoi(channelID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid channel ID")
 	}
 
 	body, contentType, statusCode, err := webEPGWithCorrectedDay(channelIntID, offset)
@@ -89,10 +109,10 @@ func webEPGWithCorrectedDay(channelID, offset int) ([]byte, string, int, error) 
 	if statusCode == fiber.StatusOK {
 		// passed the requested 'offset' to properly calculate the lag
 		if dayOffset := webEPGDayOffset(body, offset); dayOffset > 0 {
-            if adjusted, adjType, adjStatus, adjErr := fetchWebEPG(channelID, offset+dayOffset); adjErr == nil && adjStatus == fiber.StatusOK {
-                return adjusted, adjType, adjStatus, nil
-            }
-        }
+			if adjusted, adjType, adjStatus, adjErr := fetchWebEPG(channelID, offset+dayOffset); adjErr == nil && adjStatus == fiber.StatusOK {
+				return adjusted, adjType, adjStatus, nil
+			}
+		}
 	}
 	return body, contentType, statusCode, nil
 }
@@ -135,17 +155,17 @@ func webEPGDayOffset(body []byte, requestedOffset int) int {
 		return 0
 	}
 	// Safely parse variables considering the float value of istOffsetMS
-    epgDay := (serverDayStart.UnixMilli() + int64(istOffsetMS)) / int64(dayMS)
-    today := (time.Now().UnixMilli() + int64(istOffsetMS)) / int64(dayMS)
+	epgDay := (serverDayStart.UnixMilli() + int64(istOffsetMS)) / int64(dayMS)
+	today := (time.Now().UnixMilli() + int64(istOffsetMS)) / int64(dayMS)
 
-	// Calculate the day EXPECTED 
-    expectedDay := today + int64(requestedOffset)
+	// Calculate the day EXPECTED
+	expectedDay := today + int64(requestedOffset)
 
 	// Only correct if the returned day is older than the specific day requested
-    if delta := int(expectedDay - epgDay); delta > 0 {
-        return delta
-    }
-    return 0
+	if delta := int(expectedDay - epgDay); delta > 0 {
+		return delta
+	}
+	return 0
 }
 
 // PosterHandler loads image from JioTV server

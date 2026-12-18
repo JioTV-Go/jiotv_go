@@ -154,4 +154,13 @@ function toggleCatchupMode() {
 }
 document.addEventListener("DOMContentLoaded", function () {
   updateCatchupUI();
+  if (typeof initLogoTiles === "function") {
+    initLogoTiles();
+  }
+});
+document.addEventListener("click", function (event) {
+  const accountsDropdown = document.getElementById("accounts-dropdown");
+  if (accountsDropdown && accountsDropdown.open && !accountsDropdown.contains(event.target)) {
+    accountsDropdown.open = false;
+  }
 });

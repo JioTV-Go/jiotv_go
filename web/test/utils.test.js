@@ -365,5 +365,87 @@ describe('Utility Functions', () => {
         expect(() => updateFavoriteButtonState('non-existent', true)).not.toThrow();
       });
     });
+
+    describe('adjustLogoTileContrast and initLogoTiles', () => {
+      const makePixels = (bgCount, whiteCount, darkCount) => {
+        const total = 32 * 32;
+        const arr = new Uint8ClampedArray(total * 4);
+        let idx = 0;
+        for (let i = 0; i < total; i++) {
+          if (i < bgCount) {
+            arr[idx + 3] = 0;
+          } else if (i < bgCount + whiteCount) {
+            arr[idx] = 250; arr[idx + 1] = 250; arr[idx + 2] = 250; arr[idx + 3] = 255;
+          } else {
+            arr[idx] = 20; arr[idx + 1] = 20; arr[idx + 2] = 20; arr[idx + 3] = 255;
+          }
+          idx += 4;
+        }
+        return arr;
+      };
+
+      const origCreateElement = document.createElement.bind(document);
+      let mockCtx;
+
+      beforeEach(() => {
+        logoTileProbeCanvas = null;
+        mockCtx = {
+          clearRect: jest.fn(),
+          drawImage: jest.fn(),
+          getImageData: jest.fn(),
+        };
+        jest.spyOn(document, 'createElement').mockImplementation((tag) => {
+          if (tag === 'canvas') {
+            return { width: 0, height: 0, getContext: () => mockCtx };
+          }
+          return origCreateElement(tag);
+        });
+      });
+
+      afterEach(() => {
+        document.createElement.mockRestore();
+      });
+
+      it('adds logo-tile-dark for white-on-transparent logos', () => {
+        mockCtx.getImageData.mockReturnValue({ data: makePixels(700, 324, 0) });
+        document.body.innerHTML = '<img class="logo-tile" src="/jtvimage/Zee24Taas1.png" />';
+        const img = document.querySelector('img.logo-tile');
+        Object.defineProperty(img, 'complete', { value: true, configurable: true });
+        Object.defineProperty(img, 'naturalWidth', { value: 376, configurable: true });
+
+        initLogoTiles();
+        expect(img.classList.contains('logo-tile-dark')).toBe(true);
+      });
+
+      it('keeps default white tile for dark-on-transparent and opaque logos', () => {
+        mockCtx.getImageData.mockReturnValue({ data: makePixels(700, 24, 300) });
+        document.body.innerHTML = '<img id="dark" class="logo-tile" src="/jtvimage/Dark.png" />';
+        const darkImg = document.getElementById('dark');
+        Object.defineProperty(darkImg, 'complete', { value: true, configurable: true });
+        Object.defineProperty(darkImg, 'naturalWidth', { value: 256, configurable: true });
+
+        adjustLogoTileContrast(darkImg);
+        expect(darkImg.classList.contains('logo-tile-dark')).toBe(false);
+
+        // Opaque bright white square stays default unless transparent background is present.
+        mockCtx.getImageData.mockReturnValue({ data: makePixels(0, 1024, 0) });
+        adjustLogoTileContrast(darkImg);
+        expect(darkImg.classList.contains('logo-tile-dark')).toBe(false);
+      });
+
+      it('handles lazy-loaded images and cross-origin SecurityError gracefully', () => {
+        mockCtx.getImageData.mockImplementation(() => { throw new Error('SecurityError'); });
+        document.body.innerHTML = '<img class="logo-tile" src="https://cdn.example.com/logo.png" />';
+        const img = document.querySelector('img.logo-tile');
+        Object.defineProperty(img, 'complete', { value: false, configurable: true });
+        Object.defineProperty(img, 'naturalWidth', { value: 0, configurable: true });
+
+        initLogoTiles();
+        Object.defineProperty(img, 'complete', { value: true, configurable: true });
+        Object.defineProperty(img, 'naturalWidth', { value: 256, configurable: true });
+        expect(() => img.dispatchEvent(new Event('load'))).not.toThrow();
+        expect(img.classList.contains('logo-tile-dark')).toBe(false);
+      });
+    });
   });
 });

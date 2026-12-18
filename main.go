@@ -150,6 +150,60 @@ func main() {
 							return cmd.Logout()
 						},
 					},
+					{
+						Name:        "zee5",
+						Aliases:     []string{"z"},
+						Usage:       "Manage Zee5 login",
+						Description: "Manage independent Zee5 authentication using mobile number or email OTP.",
+						Action: func(c *cli.Context) error {
+							return cmd.LoginZee5OTP()
+						},
+						Subcommands: []*cli.Command{
+							{
+								Name:    "otp",
+								Aliases: []string{"o"},
+								Usage:   "Login to Zee5 using mobile number or email OTP",
+								Action: func(c *cli.Context) error {
+									return cmd.LoginZee5OTP()
+								},
+							},
+							{
+								Name:    "logout",
+								Aliases: []string{"lo", "reset"},
+								Usage:   "Logout from Zee5",
+								Action: func(c *cli.Context) error {
+									return cmd.LogoutZee5()
+								},
+							},
+						},
+					},
+					{
+						Name:        "jiohotstar",
+						Aliases:     []string{"jh", "hotstar"},
+						Usage:       "Manage JioHotstar login",
+						Description: "Manage independent JioHotstar authentication using mobile OTP.",
+						Action: func(c *cli.Context) error {
+							return cmd.LoginJioHotstarOTP()
+						},
+						Subcommands: []*cli.Command{
+							{
+								Name:    "otp",
+								Aliases: []string{"o"},
+								Usage:   "Login to JioHotstar using mobile OTP",
+								Action: func(c *cli.Context) error {
+									return cmd.LoginJioHotstarOTP()
+								},
+							},
+							{
+								Name:    "logout",
+								Aliases: []string{"lo", "reset"},
+								Usage:   "Logout from JioHotstar",
+								Action: func(c *cli.Context) error {
+									return cmd.LogoutJioHotstar()
+								},
+							},
+						},
+					},
 				},
 			},
 			{

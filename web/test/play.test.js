@@ -237,4 +237,112 @@ describe('Play Page Functions', () => {
     expect(document.getElementById('showname')).toBeTruthy();
     expect(document.getElementById('description')).toBeTruthy();
   });
+
+  test('epg.js keeps epg_parent hidden when channel returns empty EPG', async () => {
+    const prevHref = window.location.href;
+    window.history.pushState({}, '', '/play/jh_1260000025');
+    try {
+      const path = require('node:path');
+      const utilsSrc = readFileSync(path.join(__dirname, '..', 'static', 'internal', 'utils.js'), 'utf8')
+        .replace(/if \(typeof module.*\{[\s\S]*\}/, '');
+      const nowPlayingSrc = readFileSync(path.join(__dirname, '..', 'static', 'internal', 'now_playing.js'), 'utf8')
+        .replace(/if \(typeof module.*\{[\s\S]*\}/, '');
+      const epgSrc = readFileSync(path.join(__dirname, '..', 'static', 'internal', 'epg.js'), 'utf8');
+
+      fetch
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ epg: [] }) })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            result: [
+              { channel_id: 'jh_1260000025', channel_name: 'Star Sports Hindi 1', channelCategoryId: 8, channelLanguageId: 1, logoUrl: 'https://example.com/1.png' },
+              { channel_id: 'jh_1260000035', channel_name: 'Star Sports 1', channelCategoryId: 8, channelLanguageId: 1, logoUrl: 'https://example.com/2.png' },
+            ],
+          }),
+        });
+
+      const runEpg = new Function(`${utilsSrc}\n${nowPlayingSrc}\n${epgSrc}`);
+      runEpg();
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(document.getElementById('epg_parent').style.display).toBe('none');
+      expect(document.getElementById('similar_channels').children).toHaveLength(1);
+    } finally {
+      window.history.pushState({}, '', prevHref);
+    }
+  });
+
+  test('player_hls handles Zee5 403 Shaka BAD_HTTP_STATUS error and play/index avoid duplicate requests/scripts', () => {
+    const path = require('node:path');
+    const playHtml = readFileSync(path.join(__dirname, '..', 'views', 'play.html'), 'utf8');
+    const indexHtml = readFileSync(path.join(__dirname, '..', 'views', 'index.html'), 'utf8');
+    const channelListHtml = readFileSync(path.join(__dirname, '..', 'views', 'channel_list.html'), 'utf8');
+    const playerHlsHtml = readFileSync(path.join(__dirname, '..', 'views', 'player_hls.html'), 'utf8');
+
+    expect(playHtml).toContain('id="playerIframe"');
+    expect(playHtml).toContain('src="about:blank"');
+    expect(indexHtml).not.toContain('/static/internal/utils.js');
+    expect(channelListHtml).toContain('/static/internal/utils.js');
+    expect(playerHlsHtml).toContain('/static/external/shaka-player.ui.js');
+    expect(playerHlsHtml).not.toContain('flowplayer');
+
+    const scriptMatch = playerHlsHtml.match(/<script>\s*([\s\S]*?)<\/script>\s*<\/body>/);
+    expect(scriptMatch).not.toBeNull();
+
+    document.body.innerHTML = `
+      <video id="jiotv_go_player"></video>
+      <div id="player-error-overlay" style="display:none">
+        <h3 id="player-error-title"></h3>
+        <p id="player-error-message"></p>
+      </div>
+    `;
+    const videoEl = document.getElementById('jiotv_go_player');
+    videoEl.pause = jest.fn();
+
+    const { TextEncoder, TextDecoder } = require('node:util');
+    const prevTextEncoder = global.TextEncoder;
+    const prevTextDecoder = global.TextDecoder;
+    global.TextEncoder = TextEncoder;
+    global.TextDecoder = TextDecoder;
+    try {
+      window.shaka = { util: { Error: { Code: { BAD_HTTP_STATUS: 1001 } } } };
+      const renderedScript = scriptMatch[1]
+        .replace('"{{ .play_url }}"', '"/live/high/zee5_0-9-zeenews.m3u8"')
+        .replace('{{if .is_catchup}}true{{else}}false{{end}}', 'false')
+        .replace('{{if .autoplay_fallback}}true{{else}}false{{end}}', 'false');
+
+      new Function(renderedScript)();
+
+      const nonZeeHandled = window.handleZee5ForbiddenError({
+        code: 1001,
+        data: ['/live/high/100.m3u8', 500, 'error'],
+      });
+      expect(nonZeeHandled).toBe(false);
+      expect(document.getElementById('player-error-overlay').style.display).toBe('none');
+
+      const stringZeeHandled = window.handleZee5ForbiddenError({
+        code: 1001,
+        data: ['/zee5/render.m3u8?auth=abc', 403, JSON.stringify({ message: 'Subscription needed.' })],
+      });
+      expect(stringZeeHandled).toBe(true);
+      expect(document.getElementById('player-error-message').textContent).toBe('Subscription needed.');
+
+      const payloadBytes = new TextEncoder().encode(JSON.stringify({ message: 'Upgrade Zee5 plan to stream.' }));
+      const zeeHandled = window.handleZee5ForbiddenError({
+        code: 1001,
+        data: ['/zee5/render.m3u8?auth=abc', 403, payloadBytes.buffer],
+      });
+      expect(zeeHandled).toBe(true);
+      expect(videoEl.pause).toHaveBeenCalled();
+      expect(document.getElementById('player-error-overlay').style.display).toBe('flex');
+      expect(document.getElementById('player-error-title').textContent).toBe('Subscription required');
+      expect(document.getElementById('player-error-message').textContent).toBe('Upgrade Zee5 plan to stream.');
+    } finally {
+      global.TextEncoder = prevTextEncoder;
+      global.TextDecoder = prevTextDecoder;
+      delete window.shaka;
+      delete window.handleZee5ForbiddenError;
+      delete window.showPlayerErrorOverlay;
+    }
+  });
 });

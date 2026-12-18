@@ -203,6 +203,9 @@ func LoginVerifyOTP(number, otp string) (map[string]string, error) {
 			RefreshToken:         refreshToken,
 			LastTokenRefreshTime: strconv.FormatInt(time.Now().Unix(), 10),
 		})
+		if formatted := formatIndianPhone(number); formatted != "" && store.KVS != nil {
+			_ = store.Set("jioMobile", formatted)
+		}
 		return map[string]string{
 			"status":       "success",
 			"accessToken":  accessToken,
@@ -358,8 +361,84 @@ func Logout() error {
 			"refreshToken",
 			"lastTokenRefreshTime",
 			"lastSSOTokenRefreshTime",
+			"jioMobile",
 		},
 	})
+}
+
+func formatIndianPhone(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.Contains(trimmed, "@") {
+		return ""
+	}
+	var digits strings.Builder
+	for _, r := range trimmed {
+		if r >= '0' && r <= '9' {
+			digits.WriteRune(r)
+		}
+	}
+	d := digits.String()
+	switch {
+	case len(d) == 10:
+		return "+91 " + d[:5] + " " + d[5:]
+	case len(d) == 12 && strings.HasPrefix(d, "91"):
+		return "+91 " + d[2:7] + " " + d[7:]
+	case len(d) == 11 && strings.HasPrefix(d, "0"):
+		return "+91 " + d[1:6] + " " + d[6:]
+	default:
+		return ""
+	}
+}
+
+// GetJioTVUserIdentifier returns the formatted JioTV mobile number for Accounts UI display, if available.
+func GetJioTVUserIdentifier() string {
+	if store.KVS != nil {
+		if val, err := store.Get("jioMobile"); err == nil && strings.TrimSpace(val) != "" {
+			if formatted := formatIndianPhone(val); formatted != "" {
+				return formatted
+			}
+			return strings.TrimSpace(val)
+		}
+	}
+	creds, err := GetJIOTVCredentials()
+	if err != nil || creds == nil || creds.AccessToken == "" {
+		return ""
+	}
+	parts := strings.Split(creds.AccessToken, ".")
+	if len(parts) < 2 {
+		return ""
+	}
+	payload, decErr := base64.RawURLEncoding.DecodeString(parts[1])
+	if decErr != nil {
+		return ""
+	}
+	var claims map[string]any
+	if json.Unmarshal(payload, &claims) != nil {
+		return ""
+	}
+	var walkClaims func(v any) string
+	walkClaims = func(v any) string {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return ""
+		}
+		for _, key := range []string{"mobile", "mobileNo", "mobileNumber", "phone", "phoneNumber", "preferred_username", "sub"} {
+			if s, ok := m[key].(string); ok {
+				if formatted := formatIndianPhone(s); formatted != "" {
+					return formatted
+				}
+			}
+		}
+		for _, nestedKey := range []string{"data", "user", "sessionAttributes"} {
+			if sub, exists := m[nestedKey]; exists {
+				if found := walkClaims(sub); found != "" {
+					return found
+				}
+			}
+		}
+		return ""
+	}
+	return walkClaims(claims)
 }
 
 // PerformServerLogout attempts to log out the user from the JioTV servers.

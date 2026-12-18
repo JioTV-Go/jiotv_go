@@ -187,7 +187,14 @@ function initSubscriptionWarnings() {
     pendingHref = card.href;
     pendingChannelId = channelId;
     const name = card.dataset.channelName || card.querySelector(".font-bold, .font-semibold")?.textContent?.trim() || "This channel";
-    if (message) message.textContent = `${name} may require a separate subscription. Playback may fail unless your account is entitled.`;
+    const provider = card.dataset.subscriptionProvider;
+    const providerLabels = {
+      zee5: "Zee5 subscription",
+      jiohotstar: "JioHotstar subscription",
+      jiotv: "JioTV subscription",
+    };
+    const providerLabel = providerLabels[provider] || "separate subscription";
+    if (message) message.textContent = `${name} may require a ${providerLabel}. Playback may fail unless your account is entitled.`;
     if (suppressCheckbox) suppressCheckbox.checked = false;
     modal.classList.add("modal-open");
   });
@@ -333,6 +340,81 @@ function updateFavoriteButtonState(channelId, isFavorite) {
   }
 }
 
+let logoTileProbeCanvas = null;
+
+/**
+ * Inspect same-origin transparent logo pixels and add dark tile contrast
+ * when the artwork is predominantly white/near-white on a light tile.
+ * @param {HTMLImageElement} img
+ */
+function adjustLogoTileContrast(img) {
+  if (!img || !img.classList || !img.classList.contains('logo-tile')) return;
+  if (img.classList.contains('logo-tile-dark') || !img.complete || !img.naturalWidth) return;
+
+  try {
+    const size = 32;
+    if (!logoTileProbeCanvas) {
+      logoTileProbeCanvas = document.createElement('canvas');
+      logoTileProbeCanvas.width = size;
+      logoTileProbeCanvas.height = size;
+    }
+    const ctx = logoTileProbeCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(img, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+
+    const total = size * size;
+    let transparentCount = 0;
+    let visibleCount = 0;
+    let lightCount = 0;
+    let darkCount = 0;
+    let lumSum = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a < 16) {
+        transparentCount++;
+        continue;
+      }
+      if (a >= 96) {
+        visibleCount++;
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        lumSum += lum;
+        if (lum > 205) lightCount++;
+        if (lum < 60) darkCount++;
+      }
+    }
+
+    if (transparentCount <= total * 0.15 || visibleCount < 6) return;
+    const avgLum = lumSum / visibleCount;
+    if (lightCount / visibleCount > 0.68 && avgLum > 198 && darkCount / visibleCount < 0.15) {
+      img.classList.add('logo-tile-dark');
+    }
+  } catch (_) {
+    // External CDN images without CORS headers cannot be read via canvas; leave default tile styling.
+  }
+}
+
+/**
+ * Bind contrast detection for existing and lazy-loading `.logo-tile` images.
+ * @param {ParentNode} root
+ */
+function initLogoTiles(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  const logos = root.querySelectorAll('img.logo-tile');
+  logos.forEach((img) => {
+    if (!img.dataset.logoTileBound) {
+      img.dataset.logoTileBound = '1';
+      img.addEventListener('load', () => adjustLogoTileContrast(img));
+    }
+    if (img.complete && img.naturalWidth > 0) {
+      adjustLogoTileContrast(img);
+    }
+  });
+}
+
 // Export functions for use in other files (if module system is available)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -350,5 +432,7 @@ if (typeof module !== 'undefined' && module.exports) {
     postJSON,
     getJSON,
     updateFavoriteButtonState,
+    adjustLogoTileContrast,
+    initLogoTiles,
   };
 }

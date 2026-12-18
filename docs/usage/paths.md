@@ -16,11 +16,11 @@ The gateway to the Home Page, where your JioTV Go adventure begins.
 
 Dive into the world of specific channels with the provided `channel_id`.
 
-### FlowPlayer IFrame Player
+### Shaka Player IFrame Player
 
 - **Path**: `/player/:channel_id`
 
-Immerse yourself with the default player (Flowplayer) for the specified `channel_id`.
+Immerse yourself with the embedded Shaka Player for the specified `channel_id`.
 
 ### Clapper IFrame Player
 
@@ -44,10 +44,45 @@ This section provides information about the API endpoints that JioTV Go offers. 
 - **Path**: `/login/verifyOTP`
   Verify the OTP and log in to JioTV.
 
+### Logout JioTV
+
+- **Path**: `/logout`
+  Clear persisted JioTV credentials without affecting Zee5 or JioHotstar sign-in.
+
+### Send Zee5 OTP
+
+- **Path**: `/login/zee5/sendOTP`
+  Request a Zee5 verification OTP via mobile number or email (`{"identifier": "..."}`, `{"number": "..."}`, or `{"email": "..."}`).
+
+### Verify Zee5 OTP
+
+- **Path**: `/login/zee5/verifyOTP`
+  Verify the Zee5 OTP and store Zee5 credentials independently of JioTV and JioHotstar.
+
+### Logout Zee5
+
+- **Path**: `/logout/zee5`
+  Clear persisted Zee5 credentials without affecting JioTV or JioHotstar sign-in.
+
+### Send JioHotstar OTP
+
+- **Path**: `/login/jiohotstar/sendOTP`
+  Request a JioHotstar web verification OTP via mobile number (`{"phone": "..."}`, `{"number": "..."}`, or `{"identifier": "..."}`).
+
+### Verify JioHotstar OTP
+
+- **Path**: `/login/jiohotstar/verifyOTP`
+  Verify the JioHotstar OTP and persist JioHotstar web session credentials independently of JioTV and Zee5.
+
+### Logout JioHotstar
+
+- **Path**: `/logout/jiohotstar`
+  Clear persisted JioHotstar credentials without affecting JioTV or Zee5 sign-in.
+
 ### Get Channels data
 
 - **Path**: `/channels`
-  Discover the complete list of available channels in JSON format. DRM channels include `channel_url` for the MPD manifest and `key_url` for the `/live/key/:channel_id` license path.
+  Discover the complete merged list of available live channels in JSON format (including Zee5 live channels with `zee5_` IDs, JioHotstar live channels with `jh_` IDs, and JioTV preference when channels exist on multiple platforms). DRM channels include `channel_url` for the MPD manifest and `key_url` for the `/live/key/:channel_id` license path; paid channels include `requiresSubscription: true` and `subscriptionProvider` (`"jiotv"`, `"zee5"`, or `"jiohotstar"`).
 
 ## TV Endpoints
 
@@ -97,5 +132,23 @@ MPD manifest for DRM protected channels. You can also append `?q=<level>` to req
 - **Path**: `/live/key/:channel_id`
 
 License key endpoint to authorize playback for Widevine DRM protected streams. This is used internally by supported players (like Kodi) to decrypt the MPD streams.
+
+### Zee5 HLS Proxy Routes
+
+- **Paths**: `/zee5/render.m3u8`, `/zee5/render.seg`, `/zee5/render.key`
+
+Internal encrypted HLS proxy endpoints (backed by Zee5's Android playback API and CDN headers) used automatically when streaming `zee5_` channels via `/live/:channel_id`, `/live/:quality/:channel_id`, or `/play/:channel_id`.
+
+### JioHotstar HLS Proxy Routes
+
+- **Paths**: `/jiohotstar/render.m3u8`, `/jiohotstar/render.seg`
+
+Internal encrypted HLS proxy endpoints (backed by JioHotstar's web playback API, web `Origin`/`Referer` headers, and per-stream `hdntl` CDN cookies) used automatically when streaming `jh_` channels via `/live/:channel_id`, `/live/:quality/:channel_id`, or `/play/:channel_id`.
+
+### Web Channel EPG
+
+- **Path**: `/epg/:channelID/:offset`
+
+Returns JSON schedule data (`epg`) for JioTV numeric channel IDs as well as `zee5_` live channel IDs (and empty `{"epg":[]}` for `jh_` channels).
 
 Explore these paths and endpoints to access the features and content offered by JioTV Go. They provide the foundation for interacting with the application and enjoying the available channels and streams.

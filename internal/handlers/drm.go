@@ -14,9 +14,11 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/proxy"
 	"github.com/jiotv-go/jiotv_go/v3/internal/constants/headers"
 	internalUtils "github.com/jiotv-go/jiotv_go/v3/internal/utils"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/jiohotstar"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/secureurl"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/television"
 	"github.com/jiotv-go/jiotv_go/v3/pkg/utils"
+	"github.com/jiotv-go/jiotv_go/v3/pkg/zee5"
 	"github.com/valyala/fasthttp"
 )
 
@@ -465,6 +467,17 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 		})
 	}
 
+	if zee5.IsZee5ChannelID(channelID) {
+		internalUtils.SetCacheHeader(c, 3600)
+		return c.Render("views/player_hls", fiber.Map{
+			"play_url": utils.BuildHLSPlayURL(quality, channelID),
+		})
+	}
+
+	if jiohotstar.IsJioHotstarChannelID(channelID) {
+		return renderJioHotstarPlayer(c, channelID, quality)
+	}
+
 	// Ensure tokens are fresh before requesting MPD
 	EnsureFreshCredentials()
 
@@ -501,9 +514,9 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 	}
 
 	if err != nil || drmMpdOutput == nil || drmMpdOutput.PlayUrl == "" {
-		// Use requested quality (default high) for HLS fallback to ensure best available quality first
+		// Use requested quality (default high) for HLS fallback without pinning transient failures in browser cache.
 		play_url := utils.BuildHLSPlayURL(quality, channelID)
-		internalUtils.SetCacheHeader(c, 3600)
+		c.Set(fiber.HeaderCacheControl, "no-store")
 		return c.Render("views/player_hls", fiber.Map{
 			"play_url": play_url,
 		})
@@ -512,6 +525,7 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 	hlsFallbackURL := utils.BuildHLSPlayURL(quality, channelID)
 	hlsPlayerFallbackURL := "/player/" + channelID + "?q=" + quality + "&af=1"
 
+	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.Render("views/player_drm", fiber.Map{
 		"play_url":                drmMpdOutput.PlayUrl,
 		"license_url":             drmMpdOutput.LicenseUrl,
@@ -992,6 +1006,10 @@ func LiveManifestMpdHandler(c *fiber.Ctx) error {
 		quality = "auto"
 	}
 
+	if jiohotstar.IsJioHotstarChannelID(channelID) {
+		return liveJioHotstarRedirect(c, channelID, quality)
+	}
+
 	EnsureFreshCredentials()
 
 	drmMpdOutput, err := getDrmMpd(channelID, quality)
@@ -1013,6 +1031,23 @@ func LiveManifestKeyHandler(c *fiber.Ctx) error {
 	quality := c.Query("q")
 	if quality == "" {
 		quality = "auto"
+	}
+
+	if jiohotstar.IsJioHotstarChannelID(channelID) {
+		asset, err := resolveJioHotstarStreamAsset(channelID)
+		if err != nil {
+			utils.SafeLogf("Error resolving JioHotstar DRM key for %s: %v", channelID, err)
+			return internalUtils.InternalServerError(c, err.Error())
+		}
+		if asset == nil || strings.TrimSpace(asset.LicenseURL) == "" {
+			return internalUtils.NotFoundError(c, "No License URL found for channel "+channelID)
+		}
+		encLic, encErr := secureurl.EncryptURL(asset.LicenseURL)
+		if encErr != nil {
+			return internalUtils.ForbiddenError(c, encErr)
+		}
+		c.Request().URI().SetQueryString("auth=" + url.QueryEscape(encLic) + "&channel_key_id=" + url.QueryEscape(channelID))
+		return JioHotstarDRMKeyHandler(c)
 	}
 
 	// The MPD handler was likely called just milliseconds ago,

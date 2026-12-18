@@ -2,7 +2,11 @@ package cmd
 
 import (
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 func TestLoadConfig(t *testing.T) {
@@ -113,6 +117,63 @@ func TestJioTVServer(t *testing.T) {
 
 			if err := JioTVServer(tt.args.jiotvServerConfig); (err != nil) != tt.wantErr {
 				t.Errorf("JioTVServer() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRegisterStaticRoutesAndEmbed(t *testing.T) {
+	app := fiber.New()
+	registerStaticRoutes(app)
+
+	tests := []struct {
+		name             string
+		path             string
+		wantStatus       int
+		wantCacheControl string
+	}{
+		{
+			name:             "internal script revalidates",
+			path:             "/static/internal/utils.js",
+			wantStatus:       http.StatusOK,
+			wantCacheControl: "no-cache",
+		},
+		{
+			name:             "internal css revalidates",
+			path:             "/static/internal/tailwind.css",
+			wantStatus:       http.StatusOK,
+			wantCacheControl: "no-cache",
+		},
+		{
+			name:       "external shaka script served",
+			path:       "/static/external/shaka-player.ui.js",
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "tailwind source css excluded from embed",
+			path:       "/static/internal/input.css",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "removed flowplayer bundle excluded",
+			path:       "/static/external/flowplayer.min.js",
+			wantStatus: http.StatusNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp, err := app.Test(httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if err != nil {
+				t.Fatalf("app.Test(%s) failed: %v", tt.path, err)
+			}
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("GET %s status = %d, want %d", tt.path, resp.StatusCode, tt.wantStatus)
+			}
+			if tt.wantCacheControl != "" {
+				if got := resp.Header.Get(fiber.HeaderCacheControl); got != tt.wantCacheControl {
+					t.Fatalf("GET %s Cache-Control = %q, want %q", tt.path, got, tt.wantCacheControl)
+				}
 			}
 		})
 	}

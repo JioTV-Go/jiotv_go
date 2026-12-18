@@ -124,6 +124,7 @@ function renderSimilarChannels(similarChannels) {
             'data-channel-id': channel.channel_id,
             'data-channel-name': channel.channel_name,
             ...(channel.requiresSubscription ? { 'data-requires-subscription': 'true' } : {}),
+            ...(channel.subscriptionProvider ? { 'data-subscription-provider': channel.subscriptionProvider } : {}),
             tabindex: '0'
         }, '', `
             <div class="flex flex-col items-center p-3">
@@ -142,6 +143,9 @@ function renderSimilarChannels(similarChannels) {
     });
 
     similarChannelsParent.style.display = 'block';
+    if (typeof initLogoTiles === 'function') {
+        initLogoTiles(similarChannelsContainer);
+    }
 }
 
 // Function to load similar channels
@@ -166,7 +170,7 @@ function updateEPG(epgData) {
     const elements = safeGetElementsById(['showname', 'description', 'episodePoster', 'keywords']);
     const { showname: shownameElement, description: descriptionElement, episodePoster: episodePosterElement, keywords: keywordsElement } = elements;
     
-    if (shows.length === 0) return;
+    if (shows.length === 0) return false;
     
     if (shownameElement) shownameElement.textContent = shows[0].showname;
     if (descriptionElement) {
@@ -175,9 +179,14 @@ function updateEPG(epgData) {
     }
     
     if (episodePosterElement) {
-        const posterUrl = new URL("/jtvposter/", window.location.href);
-        posterUrl.pathname += shows[0].episodePoster;
-        episodePosterElement.src = posterUrl.href;
+        const poster = shows[0].episodePoster || '';
+        if (poster.startsWith('http://') || poster.startsWith('https://')) {
+            episodePosterElement.src = poster;
+        } else if (poster) {
+            const posterUrl = new URL("/jtvposter/", window.location.href);
+            posterUrl.pathname += poster;
+            episodePosterElement.src = posterUrl.href;
+        }
     }
 
     if (keywordsElement && shows[0].keywords) {
@@ -238,6 +247,7 @@ function updateEPG(epgData) {
 
     // Set the interval to update the timer every second
     const timerInterval = setInterval(updateTimer, 1000);
+    return true;
 }
 
 const epgParent = safeGetElementById('epg_parent');
@@ -247,8 +257,8 @@ if (epgParent) epgParent.style.display = 'none';
     // Load EPG data
     try {
         const epgData = await getJSON(`/epg/${channelID}/${offset}`);
-        if (epgParent) epgParent.style.display = 'block';
-        updateEPG(epgData);
+        const hasShows = updateEPG(epgData);
+        if (epgParent) epgParent.style.display = hasShows ? 'block' : 'none';
 
         // Load similar channels
         await loadSimilarChannels();

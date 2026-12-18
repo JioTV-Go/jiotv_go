@@ -44,10 +44,10 @@
     outline-offset: 2px;
   }
 
-  /* On small screens, let navbar-end wrap below navbar-start */
+  /* On small screens, let navbar-end wrap below navbar-start without clipping dropdowns */
   @media (max-width: 639px) {
     .navbar {
-      overflow: clip;
+      overflow: visible;
     }
 
     .navbar-end {
@@ -63,7 +63,7 @@
     }
   }
 </style>
-<nav class="navbar glass-panel backdrop-blur-md sticky top-0 z-50 px-4 flex-wrap border-b border-base-300/50 shadow-sm" role="navigation" aria-label="Main navigation">
+<nav class="navbar glass-panel backdrop-blur-md sticky top-0 z-[60] px-4 flex-wrap border-b border-base-300/50 shadow-sm" role="navigation" aria-label="Main navigation">
   <div class="navbar-start">
     <a href="/" class="flex items-center gap-2.5" aria-label="Go to home page">
       <span class="brand-gradient flex items-center justify-center size-9 rounded-xl shadow-md">
@@ -161,24 +161,86 @@
       </svg>
       <span class="hidden sm:inline">Back</span>
     </button>
-    {{ else }} 
+    {{ else }}
       {{ if .IsNotLoggedIn }}
         <button
-          onclick="login_modal.showModal()"
+          type="button"
+          onclick="openLoginModal('jiotv')"
           class="btn btn-primary btn-md"
           aria-label="Open login dialog"
         >
           Login
         </button>
       {{else}}
-        <button
-          onclick="window.location.href='/logout'"
-          class="btn btn-outline btn-error btn-md"
-          aria-label="Logout from account"
-        >
-          Logout
-        </button>
-      {{end}} 
+        <details id="accounts-dropdown" class="dropdown dropdown-end">
+          <summary
+            class="btn btn-outline btn-primary btn-sm sm:btn-md gap-1.5 list-none cursor-pointer"
+            aria-label="Manage connected accounts"
+          >
+            <span>Accounts</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4" aria-hidden="true">
+              <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+            </svg>
+          </summary>
+          <div class="dropdown-content z-[80] top-full right-0 mt-2 w-72 rounded-box bg-base-100 p-3 shadow-xl border border-base-300">
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-col min-w-0">
+                  <span class="text-xs font-semibold uppercase tracking-wide text-base-content/60">JioTV</span>
+                  <span class="text-sm font-medium truncate">
+                    {{ if .IsJioLoggedIn }}
+                      {{ if .JioTVUserIdentifier }}{{ .JioTVUserIdentifier }}{{ else }}Signed in{{ end }}
+                    {{ else }}
+                      Not signed in
+                    {{ end }}
+                  </span>
+                </div>
+                {{ if .IsJioLoggedIn }}
+                  <a href="/logout" class="btn btn-xs btn-outline btn-error shrink-0" aria-label="Logout from JioTV">Logout</a>
+                {{ else }}
+                  <button type="button" onclick="openLoginModal('jiotv')" class="btn btn-xs btn-primary shrink-0" aria-label="Sign in to JioTV">Sign in</button>
+                {{ end }}
+              </div>
+              <div class="divider my-0"></div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-col min-w-0">
+                  <span class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Zee5</span>
+                  <span class="text-sm font-medium truncate">
+                    {{ if .IsZee5LoggedIn }}
+                      {{ if .Zee5UserIdentifier }}{{ .Zee5UserIdentifier }}{{ else }}Signed in{{ end }}
+                    {{ else }}
+                      Not signed in
+                    {{ end }}
+                  </span>
+                </div>
+                {{ if .IsZee5LoggedIn }}
+                  <a href="/logout/zee5" class="btn btn-xs btn-outline btn-error shrink-0" aria-label="Logout from Zee5">Logout</a>
+                {{ else }}
+                  <button type="button" onclick="openLoginModal('zee5')" class="btn btn-xs btn-primary shrink-0" aria-label="Sign in to Zee5">Sign in</button>
+                {{ end }}
+              </div>
+              <div class="divider my-0"></div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-col min-w-0">
+                  <span class="text-xs font-semibold uppercase tracking-wide text-base-content/60">JioHotstar</span>
+                  <span class="text-sm font-medium truncate">
+                    {{ if .IsJioHotstarLoggedIn }}
+                      {{ if .JioHotstarUserIdentifier }}{{ .JioHotstarUserIdentifier }}{{ else }}Signed in{{ end }}
+                    {{ else }}
+                      Not signed in
+                    {{ end }}
+                  </span>
+                </div>
+                {{ if .IsJioHotstarLoggedIn }}
+                  <a href="/logout/jiohotstar" class="btn btn-xs btn-outline btn-error shrink-0" aria-label="Logout from JioHotstar">Logout</a>
+                {{ else }}
+                  <button type="button" onclick="openLoginModal('jiohotstar')" class="btn btn-xs btn-primary shrink-0" aria-label="Sign in to JioHotstar">Sign in</button>
+                {{ end }}
+              </div>
+            </div>
+          </div>
+        </details>
+      {{end}}
     {{ end }}
   </div>
 </nav>

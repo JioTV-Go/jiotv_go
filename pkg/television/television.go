@@ -1962,60 +1962,99 @@ func mergeChannels(primary, secondary []Channel) []Channel {
 	return mergedChannels
 }
 
-// Channels fetch channels from JioTV API and merge with custom channels
+// Channels fetch channels from JioTV, Zee5, and JioHotstar APIs and merge with custom channels
 func Channels() (ChannelsResponse, error) {
-	// Create a fasthttp.Client
-	client := utils.GetRequestClient()
-
-	// Set up request headers
-	defaultHeaders := map[string]string{
-		headers.UserAgent:  headers.UserAgentOkHttp,
-		headers.Accept:     headers.AcceptJSON,
-		headers.DeviceType: headers.DeviceTypePhone,
-		headers.OS:         headers.OSAndroid,
-		"appkey":           "NzNiMDhlYzQyNjJm",
-		"lbcookie":         "1",
-		"usertype":         "JIO",
-	}
+	jioLoggedIn := isJioTVLoggedIn()
+	zee5LoggedIn := isZee5LoggedIn()
+	jioHotstarLoggedIn := isJioHotstarLoggedIn()
 
 	var apiResponse ChannelsResponse
-	hasAuthCredentials := false
+	var jioErr error
 
-	// Prefer account-aware channel listing when OTP credentials are available.
-	if store.KVS != nil {
-		credentials, err := utils.GetJIOTVCredentials()
-		if err != nil {
-			utils.SafeLogf("Unable to load credentials for authenticated channel list: %v", err)
-		} else if credentials != nil && credentials.AccessToken != "" && credentials.SSOToken != "" && credentials.CRM != "" {
-			hasAuthCredentials = true
-			authHeaders := buildAuthenticatedHeaders(credentials)
+	// Skip unauthenticated JioTV catalog when the user signed in only with Zee5 and/or JioHotstar,
+	// so JioTV entries that cannot be played do not hide playable third-party channels.
+	if jioLoggedIn || (!zee5LoggedIn && !jioHotstarLoggedIn) {
+		// Create a fasthttp.Client
+		client := utils.GetRequestClient()
 
-			apiResponse, err = fetchChannelsFromAPI(client, CHANNELS_AUTH_API_URL, authHeaders)
+		// Set up request headers
+		defaultHeaders := map[string]string{
+			headers.UserAgent:  headers.UserAgentOkHttp,
+			headers.Accept:     headers.AcceptJSON,
+			headers.DeviceType: headers.DeviceTypePhone,
+			headers.OS:         headers.OSAndroid,
+			"appkey":           "NzNiMDhlYzQyNjJm",
+			"lbcookie":         "1",
+			"usertype":         "JIO",
+		}
+
+		hasAuthCredentials := false
+
+		// Prefer account-aware channel listing when OTP credentials are available.
+		if store.KVS != nil {
+			credentials, err := utils.GetJIOTVCredentials()
 			if err != nil {
-				utils.Log.Printf("Error fetching authenticated channels, retrying default endpoint: %v", err)
-			} else if len(apiResponse.Result) > 0 {
-				// Merge default endpoint results to avoid missing channels exposed by only one endpoint.
-				defaultResponse, fallbackErr := fetchChannelsFromAPI(client, CHANNELS_API_URL, defaultHeaders)
-				if fallbackErr != nil {
-					utils.Log.Printf("Error fetching fallback channels for merge: %v", fallbackErr)
-				} else {
-					apiResponse.Result = mergeChannels(apiResponse.Result, defaultResponse.Result)
+				utils.SafeLogf("Unable to load credentials for authenticated channel list: %v", err)
+			} else if credentials != nil && credentials.AccessToken != "" && credentials.SSOToken != "" && credentials.CRM != "" {
+				hasAuthCredentials = true
+				authHeaders := buildAuthenticatedHeaders(credentials)
+
+				apiResponse, err = fetchChannelsFromAPI(client, CHANNELS_AUTH_API_URL, authHeaders)
+				if err != nil {
+					utils.SafeLogf("Error fetching authenticated channels, retrying default endpoint: %v", err)
+				} else if len(apiResponse.Result) > 0 {
+					// Merge default endpoint results to avoid missing channels exposed by only one endpoint.
+					defaultResponse, fallbackErr := fetchChannelsFromAPI(client, channelsDefaultURL, defaultHeaders)
+					if fallbackErr != nil {
+						utils.SafeLogf("Error fetching fallback channels for merge: %v", fallbackErr)
+					} else {
+						apiResponse.Result = mergeChannels(apiResponse.Result, defaultResponse.Result)
+					}
 				}
 			}
 		}
+
+		if len(apiResponse.Result) == 0 {
+			fallbackResponse, err := fetchChannelsFromAPI(client, channelsDefaultURL, defaultHeaders)
+			if err != nil {
+				if hasAuthCredentials {
+					utils.SafeLogf("Error fetching channels from both authenticated and default endpoints: %v", err)
+				} else {
+					utils.SafeLogf("Error fetching channels from JioTV API: %v", err)
+				}
+				jioErr = err
+			} else {
+				apiResponse = fallbackResponse
+			}
+		}
 	}
 
-	if len(apiResponse.Result) == 0 {
-		fallbackResponse, err := fetchChannelsFromAPI(client, CHANNELS_API_URL, defaultHeaders)
-		if err != nil {
-			if hasAuthCredentials {
-				utils.Log.Printf("Error fetching channels from both authenticated and default endpoints: %v", err)
-			} else {
-				utils.Log.Printf("Error fetching channels from JioTV API: %v", err)
-			}
-			return ChannelsResponse{}, err
+	rawZee5, zee5Err := fetchZee5LiveChannels()
+	if zee5Err != nil {
+		utils.SafeLogf("Error fetching channels from Zee5 API: %v", zee5Err)
+	} else if len(rawZee5) > 0 {
+		zee5Channels := convertZee5Channels(rawZee5)
+		apiResponse.Result = MergeProviderChannels(apiResponse.Result, zee5Channels)
+		if apiResponse.Code == 0 {
+			apiResponse.Code = 200
+			apiResponse.Message = "Success"
 		}
-		apiResponse = fallbackResponse
+	}
+
+	rawHotstar, hotstarErr := fetchJioHotstarLiveChannels()
+	if hotstarErr != nil {
+		utils.SafeLogf("Error fetching channels from JioHotstar: %v", hotstarErr)
+	} else if len(rawHotstar) > 0 {
+		hotstarChannels := convertJioHotstarChannels(rawHotstar)
+		apiResponse.Result = MergeProviderChannels(apiResponse.Result, hotstarChannels)
+		if apiResponse.Code == 0 {
+			apiResponse.Code = 200
+			apiResponse.Message = "Success"
+		}
+	}
+
+	if jioErr != nil && len(apiResponse.Result) == 0 {
+		return ChannelsResponse{}, jioErr
 	}
 
 	// disable sony channels temporarily

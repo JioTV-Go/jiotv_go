@@ -1,7 +1,7 @@
 {{define "channel_list"}}
 <div
   id="portexe-search-root"
-    class="relative z-50 w-full p-3 grid grid-cols-1 gap-2 sm:grid-cols-5 items-center justify-between glass-panel backdrop-blur-md border border-base-300/50 rounded-2xl shadow-sm"
+    class="relative z-30 w-full p-3 grid grid-cols-1 gap-2 sm:grid-cols-5 items-center justify-between glass-panel backdrop-blur-md border border-base-300/50 rounded-2xl shadow-sm"
   >
     <input
       id="portexe-search-input"
@@ -85,6 +85,7 @@
       data-channel-id="{{$channel.ID}}"
       data-catchup-available="{{if $channel.IsCatchupAvailable}}true{{else}}false{{end}}"
       {{if $channel.RequiresSubscription}}data-requires-subscription="true"{{end}}
+      {{if $channel.SubscriptionProvider}}data-subscription-provider="{{$channel.SubscriptionProvider}}"{{end}}
       tabindex="0"
     >
       <div class="flex h-full flex-col items-center justify-center p-3 sm:p-4">
@@ -98,12 +99,12 @@
         {{if $channel.RequiresSubscription}}
         <span
           class="badge badge-outline badge-sm mt-1.5 gap-1 text-[0.65rem] opacity-70"
-          title="May require a separate subscription"
+          title="{{if eq $channel.SubscriptionProvider "zee5"}}May require a Zee5 subscription{{else if eq $channel.SubscriptionProvider "jiohotstar"}}May require a JioHotstar subscription{{else if eq $channel.SubscriptionProvider "jiotv"}}May require a JioTV subscription{{else}}May require a separate subscription{{end}}"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-2.5 w-2.5" aria-hidden="true">
             <path fill-rule="evenodd" d="M12 1.5a5.25 5.25 0 0 0-5.25 5.25v3a3 3 0 0 0-3 3v6.75a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3v-6.75a3 3 0 0 0-3-3v-3c0-2.9-2.35-5.25-5.25-5.25Zm3.75 8.25v-3a3.75 3.75 0 1 0-7.5 0v3h7.5Z" clip-rule="evenodd" />
           </svg>
-          Subscription
+          {{if eq $channel.SubscriptionProvider "zee5"}}Zee5 Subscription{{else if eq $channel.SubscriptionProvider "jiohotstar"}}JioHotstar Subscription{{else if eq $channel.SubscriptionProvider "jiotv"}}JioTV Subscription{{else}}Subscription{{end}}
         </span>
         {{end}}
         <button id="favorite-btn-{{$channel.ID}}" class="favorite-btn absolute btn-ghost p-0 sm:p-2 top-2 right-2 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 rounded-full" aria-label="Add to favorites" onclick="event.preventDefault(); toggleFavorite('{{$channel.ID}}');">
