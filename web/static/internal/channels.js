@@ -117,6 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSelectAll(".language-checkbox", "0");
   updateFavoriteButtonStates();
   displayFavoriteChannels();
+  syncFavoritesFromServer();
 });
 
 const onQualityChange = (elem) => {
@@ -252,6 +253,47 @@ function toggleFavorite(channelId) {
   
   saveFavoriteChannels(favoriteIds);
   displayFavoriteChannels(); // Refresh the channel lists
+  pushFavoritesToServer(favoriteIds);
+}
+
+// Favourites are also saved on the JioTV Go server (/favorites), so they
+// survive clearing browser data, private windows and different addresses,
+// and every browser or device using this server shares one list.
+// localStorage gives an instant first paint; the server copy wins once it
+// has been fetched.
+const FAVORITES_API = "/favorites";
+
+function pushFavoritesToServer(favoriteIds) {
+  if (typeof fetch !== "function") return Promise.resolve(false);
+  return fetch(FAVORITES_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ result: favoriteIds }),
+  })
+    .then((response) => response.ok)
+    .catch(() => false); // offline: the local copy still has the change
+}
+
+function syncFavoritesFromServer() {
+  if (typeof fetch !== "function") return Promise.resolve();
+  return fetch(FAVORITES_API, { headers: { Accept: "application/json" } })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.result)) return;
+      const local = getFavoriteChannels();
+      if (!data.saved) {
+        // First run since favourites moved to the server: upload the ones
+        // this browser kept locally.
+        if (local.length) return pushFavoritesToServer(local);
+        return;
+      }
+      const server = data.result.map(String);
+      if (server.join(",") === local.join(",")) return;
+      saveFavoriteChannels(server);
+      updateFavoriteButtonStates();
+      displayFavoriteChannels();
+    })
+    .catch(() => {}); // keep the local list if the server is unreachable
 }
 
 function updateFavoriteButtonStates() {

@@ -49,6 +49,11 @@ This section provides information about the API endpoints that JioTV Go offers. 
 - **Path**: `/channels`
   Discover the complete list of available channels in JSON format. DRM channels include `channel_url` for the MPD manifest and `key_url` for the `/live/key/:channel_id` license path.
 
+### Favourite channels
+
+- **Path**: `/favorites`
+  `GET` returns the favourite channel IDs saved on the server, as `{"result": ["143", ...], "saved": true}`. `POST` with the same `{"result": [...]}` shape replaces the list. The web UI uses this so favourites are kept in JioTV Go's data folder (next to your login) and shared by every browser and device that uses the server, instead of living only in one browser.
+
 ## TV Endpoints
 
 ### M3U Playlist Alias
@@ -66,7 +71,7 @@ You can also append `&c=split` to the path to have categories based on both lang
 You can also append `&sg=<genre_list>` to the path in order to skip specific genres. Here replace `<genre_list>` with comma(,) seperated list of genres.
 Valid genres: `Entertainment`, `Movies`, `Kids`, `Sports`, `Lifestyle`, `Infotainment`, `News`, `Music`, `Devotional`, `Business`, `Educational`, `Shopping`, `JioDarshan`
 
-You can also append `&sub=hide` to the path to leave out channels that require a separate subscription, or `&sub=only` to get a playlist of just those channels. Any other value, including omitting `sub`, returns every channel. This is the playlist equivalent of the "Hide channels requiring a separate subscription" checkbox on the home page.
+You can also append `&sub=hide` to the path to leave out channels that require a separate subscription, or `&sub=only` to get a playlist of just those channels. Any other value, including omitting `sub`, returns every channel. This is the playlist equivalent of the "Hide channels that need a separate subscription" switch in the home page's **Filters** dialog.
 
 ### M3U Playlist
 

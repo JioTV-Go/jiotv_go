@@ -325,6 +325,13 @@ function updateFavoriteButtonState(channelId, isFavorite) {
   
   if (button) {
     toggleClasses(button, 'favorited', null, isFavorite);
+    // Tell assistive tech what the star will do and whether it is on.
+    button.setAttribute('aria-pressed', String(isFavorite));
+    const card = button.closest('[data-channel-name]');
+    const name = card && card.dataset.channelName;
+    if (name) {
+      button.setAttribute('aria-label', isFavorite ? `Remove ${name} from favourites` : `Add ${name} to favourites`);
+    }
   }
   
   if (starIcon && xIcon) {
