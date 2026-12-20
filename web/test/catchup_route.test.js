@@ -36,9 +36,34 @@ describe("parseChannelRoute", () => {
     expect(window.parseChannelRoute("/play/render")).toBeNull();
   });
 
+  test("ignores unrelated paths (redirect helper)", () => {
+    expect(window.catchupRedirectOnLoad("/", "", true)).toBeNull();
+  });
+
   test("ignores unrelated paths", () => {
     expect(window.parseChannelRoute("/")).toBeNull();
     expect(window.parseChannelRoute("/player/143")).toBeNull();
     expect(window.parseChannelRoute("/premium/providers")).toBeNull();
+  });
+});
+
+// Regression: with catchup mode off, opening a channel's catch-up schedule
+// (the home hero's "Catch-up" button, the catch-up player's "More from this
+// channel") redirected straight back to the live page on load.
+describe("catchupRedirectOnLoad", () => {
+  test("keeps an explicitly opened catch-up schedule when catchup mode is off", () => {
+    expect(window.catchupRedirectOnLoad("/catchup/143", "", false)).toBeNull();
+  });
+
+  test("sends the live page to the schedule when catchup mode is on", () => {
+    expect(window.catchupRedirectOnLoad("/play/143", "?q=high", true)).toBe("/catchup/143?q=high");
+  });
+
+  test("respects an explicit live=true", () => {
+    expect(window.catchupRedirectOnLoad("/play/143", "?live=true", true)).toBeNull();
+  });
+
+  test("leaves the live page alone when catchup mode is off", () => {
+    expect(window.catchupRedirectOnLoad("/play/143", "", false)).toBeNull();
   });
 });

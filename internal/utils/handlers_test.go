@@ -110,3 +110,14 @@ func TestSetPlayerHeadersStripsBrowserHeaders(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, resp.StatusCode)
 }
+
+func TestSetNoCacheHeader(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", func(c *fiber.Ctx) error {
+		SetNoCacheHeader(c)
+		return c.SendString("ok")
+	})
+	resp, err := app.Test(httptest.NewRequest("GET", "/", nil))
+	assert.NoError(t, err)
+	assert.Equal(t, "no-cache", resp.Header.Get("Cache-Control"))
+}

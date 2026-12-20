@@ -661,6 +661,16 @@ func buildAuthenticatedHeaders(credentials *utils.JIOTV_CREDENTIALS) map[string]
 	return authHeaders
 }
 
+// PremiumProviderName returns the display name of a premium provider this
+// app knows by name for a URL identifier such as "Z0177" (FanCode), or ""
+// when it is not a known provider.
+func PremiumProviderName(identifier string) string {
+	if providerLink, ok := resolvePremiumProvider(identifier, identifier); ok {
+		return providerLink.DisplayName
+	}
+	return ""
+}
+
 func resolvePremiumProvider(providerID, providerName string) (premiumProviderLink, bool) {
 	normalizedProviderID := strings.ToUpper(strings.TrimSpace(providerID))
 	if normalizedProviderID != "" {

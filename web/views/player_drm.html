@@ -12,44 +12,6 @@
         overflow-y: hidden;
       }
 
-      /* Unmute button styling */
-      .unmute-overlay {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        z-index: 1000;
-        background: rgba(43, 125, 233, 0.92);
-        color: white;
-        border: none;
-        border-radius: 50%;
-        width: 80px;
-        height: 80px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      }
-
-      .unmute-overlay:hover {
-        background: rgba(43, 125, 233, 1);
-        transform: translate(-50%, -50%) scale(1.1);
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
-      }
-
-      .unmute-overlay svg {
-        width: 32px;
-        height: 32px;
-        fill: currentColor;
-      }
-
-      .unmute-overlay.hidden {
-        opacity: 0;
-        pointer-events: none;
-      }
-
       /* Increase Shaka Player control icons size */
       .shaka-video-container .material-icons-round {
         font-size: 28px !important;
@@ -58,6 +20,8 @@
     <script src="/static/external/shaka-player.ui.js"></script>
     <!-- Shaka Player UI compiled library default CSS: -->
     <link rel="stylesheet" href="/static/external/shaka-player-controls.css" />
+    <!-- Volume control shared with the HLS player (volume.js) -->
+    <link rel="stylesheet" href="/static/internal/volume.css" />
   </head>
 
   <body>
@@ -70,15 +34,6 @@
         id="jiotv_go_player"
         style="width: 100%; height: 100%"
       ></video>
-
-      <!-- Unmute button overlay -->
-      <button id="unmute-btn" class="unmute-overlay" title="Click to unmute">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-          <path
-            d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"
-          />
-        </svg>
-      </button>
     </div>
     <script>
       document.addEventListener("shaka-ui-load-failed", () => {
@@ -122,13 +77,12 @@
         const ui = video["ui"];
         const config = {
           // Resolution selector in the control bar, not buried in the
-          // three-dot overflow menu.
+          // three-dot overflow menu. Mute/volume are left out: volume.js
+          // provides the volume control shared with the HLS player.
           controlPanelElements: [
             "play_pause",
             "time_and_duration",
             "spacer",
-            "mute",
-            "volume",
             "quality",
             "fullscreen",
             "overflow_menu",
@@ -148,10 +102,6 @@
             base: "rgba(43, 125, 233, 0.3)",
             buffered: "rgba(43, 125, 233, 0.5)",
             played: "rgb(43, 125, 233)",
-          },
-          volumeBarColors: {
-            base: "rgba(43, 125, 233, 0.3)",
-            level: "rgb(43, 125, 233)",
           },
         };
         ui.configure(config);
@@ -211,6 +161,15 @@
           // CDM is extremely slow to respond - and can stall the page for
           // minutes before playback even starts. JioTV streams are Widevine
           // only, so a single requestMediaKeySystemAccess call is enough.
+          // Remember the answer: in a browser without Widevine the watch page
+          // then opens the HLS player directly next time instead of loading
+          // this page only to fall back (see play.html). Re-checked daily.
+          const rememberWidevine = (supported) => {
+            try {
+              if (supported) localStorage.removeItem("widevineUnsupportedAt");
+              else localStorage.setItem("widevineUnsupportedAt", String(Date.now()));
+            } catch (_) {}
+          };
           try {
             await navigator.requestMediaKeySystemAccess("com.widevine.alpha", [
               {
@@ -220,7 +179,9 @@
                 ],
               },
             ]);
+            rememberWidevine(true);
           } catch (e) {
+            rememberWidevine(false);
             fallbackToHLS("Widevine not supported");
             return;
           }
@@ -366,25 +327,8 @@
           }, 15000);
         }
 
-        // Unmute button functionality
-        const unmuteBtn = document.getElementById("unmute-btn");
-
-        const updateUnmuteButton = () => {
-          if (video.muted) {
-            unmuteBtn.classList.remove("hidden");
-          } else {
-            unmuteBtn.classList.add("hidden");
-          }
-        };
-
-        unmuteBtn.addEventListener("click", () => {
-          video.muted = false;
-          video.volume = 0.8; // Set to 80% volume
-          updateUnmuteButton();
-        });
-
-        // Listen for mute state changes (e.g., via Shaka UI controls)
-        video.addEventListener("volumechange", updateUnmuteButton);
+        // Muted-autoplay "Tap to unmute" and all volume controls are handled
+        // by volume.js.
 
         // Listen for stalled events (potential network issue)
         video.addEventListener("stalled", () => {
@@ -398,9 +342,6 @@
         video.addEventListener("playing", () => {
           segmentFail403Count = 0;  // Reset 403 counter on successful play
         });
-
-        // Initial state
-        updateUnmuteButton();
 
         // Rotate to landscape on fullscreen enter
         video.addEventListener("fullscreenchange", () => {
@@ -420,5 +361,6 @@
         });
       });
     </script>
+    <script src="/static/internal/volume.js"></script>
   </body>
 </html>

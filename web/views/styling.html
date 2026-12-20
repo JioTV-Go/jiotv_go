@@ -4,10 +4,18 @@
   // default palette while common.js is still waiting at the end of <body>.
   (() => {
     try {
-      const storedTheme = localStorage.getItem("theme");
-      const theme = storedTheme || (
-        window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-      );
+      // utils.js stores the theme JSON-encoded ('"light"'); read it the same
+      // way, or a light-theme user gets data-theme='"light"' (no match, so
+      // the dark default) until common.js corrects it - a visible flash.
+      let storedTheme = localStorage.getItem("theme");
+      try {
+        storedTheme = JSON.parse(storedTheme);
+      } catch (_) {
+        // older plain-string value: use as is
+      }
+      const theme = storedTheme === "light" || storedTheme === "dark"
+        ? storedTheme
+        : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-theme", theme);
     } catch (_) {
       document.documentElement.setAttribute("data-theme", "dark");

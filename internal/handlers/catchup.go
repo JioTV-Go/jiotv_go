@@ -57,11 +57,16 @@ func CatchupHandler(c *fiber.Ctx) error {
 	// links. A paced survey across ~40 channels found isCatchupAvailable to be
 	// a perfect negative predictor: 0/8 sampled channels with the flag unset
 	// were ever playable.
-	if channelName, supported, known := catchupSupport(id); known && !supported {
+	// "Channel" is always the channel ID (the template builds URLs from it);
+	// "ChannelName" is what the page shows.
+	channelName, supported, known := catchupSupport(id)
+	if known && !supported {
 		return c.Render("views/catchup", fiber.Map{
 			"Title":       Title,
+			"ShowBack":    true,
 			"Error":       "Catchup is not available for " + channelName + ". This channel only offers a live stream.",
-			"Channel":     channelName,
+			"Channel":     id,
+			"ChannelName": channelName,
 			"LivePlayURL": "/play/" + id + "?live=true",
 		})
 	}
@@ -71,8 +76,10 @@ func CatchupHandler(c *fiber.Ctx) error {
 		pkgUtils.Log.Println("Error fetching catchup EPG:", err)
 		return c.Render("views/catchup", fiber.Map{
 			"Title":       Title,
+			"ShowBack":    true,
 			"Error":       "Could not fetch catchup data",
 			"Channel":     id,
+			"ChannelName": channelName,
 			"LivePlayURL": "/play/" + id + "?live=true",
 		})
 	}
@@ -114,8 +121,10 @@ func CatchupHandler(c *fiber.Ctx) error {
 
 	return c.Render("views/catchup", fiber.Map{
 		"Title":       Title,
+		"ShowBack":    true,
 		"Data":        pastEpgData,
 		"Channel":     id,
+		"ChannelName": channelName,
 		"Offset":      offset,
 		"NextOffset":  offset + 1,
 		"PrevOffset":  offset - 1,

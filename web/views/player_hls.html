@@ -18,8 +18,14 @@
         outline: 2px solid #2b7de9;
         outline-offset: 2px;
       }
+
+      /* volume.js provides the volume control for both players. */
+      .flowplayer .fp-volume-control {
+        display: none !important;
+      }
     </style>
     <link rel="stylesheet" href="/static/external/flowplayer.css" />
+    <link rel="stylesheet" href="/static/internal/volume.css" />
     <script src="/static/external/flowplayer.min.js"></script>
     <script src="/static/external/hls.min.js"></script>
     <script src="/static/external/qsel.min.js"></script>
@@ -30,14 +36,27 @@
   <body>
     <div id="jiotv_go_player"></div>
     <script>
+      // volume.js remembers the volume for both players. Flowplayer keeps its
+      // own copy ("flowplayer/mute", "flowplayer/volume") and restores it on
+      // every page, so one mute made every channel start muted. Drop it
+      // before the player starts.
+      ["localStorage", "sessionStorage"].forEach((area) => {
+        try {
+          window[area].removeItem("flowplayer/mute");
+          window[area].removeItem("flowplayer/volume");
+        } catch (_) {}
+      });
+
       var player = flowplayer("#jiotv_go_player", {
         src: "{{ .play_url }}",
         auto_orient: true,
         live: {{if .is_catchup}}false{{else}}true{{end}},
         seekable: {{if .is_catchup}}true{{else}}false{{end}},
         retry: {{if .is_catchup}}false{{else}}true{{end}},
-        autoplay: {{if .autoplay_fallback}}true{{else}}false{{end}},
-        muted: {{if .autoplay_fallback}}true{{else}}false{{end}},
+        // The viewer already chose this channel (or programme): start it.
+        // Sound first; the canplay handler below retries muted only if the
+        // browser blocks autoplay with sound.
+        autoplay: true,
         qsel: {},
         asel: {},
         hlsjs: {
@@ -48,6 +67,109 @@
         },
         ui: flowplayer.ui.USE_THIN_CONTROLBAR,
       });
+
+      // Make sure playback actually starts once the stream can play. Try with
+      // sound; if the browser's autoplay policy refuses, start muted instead
+      // (volume.js then shows "Tap to unmute"). Media events do not bubble,
+      // so listen in the capture phase.
+      let autoplayAttempted = false;
+      document.addEventListener(
+        "canplay",
+        (event) => {
+          const video = event.target;
+          if (autoplayAttempted || !(video instanceof HTMLVideoElement)) return;
+          autoplayAttempted = true;
+          if (!video.paused) return;
+          const withSound = video.play();
+          if (withSound && typeof withSound.catch === "function") {
+            withSound.catch(() => {
+              video.muted = true;
+              const muted = video.play();
+              if (muted && typeof muted.catch === "function") muted.catch(() => {});
+            });
+          }
+        },
+        true
+      );
+
+      // When a stream can't load, say why instead of Flowplayer's generic
+      // error. Only on failure, ask the stream URL once for the server's
+      // reason (Jio answers "No eligible plans found" for channels outside
+      // the account's plan). Styles: volume.css (.jv-message).
+      const PLAY_URL = {{ .play_url }};
+      let playerMessage = null;
+
+      function showPlayerMessage(title, text, withRetry) {
+        if (playerMessage) return;
+        const root = document.querySelector(".flowplayer") || document.body;
+        playerMessage = document.createElement("div");
+        playerMessage.className = "jv-message";
+        playerMessage.setAttribute("role", "alert");
+        const box = document.createElement("div");
+        box.className = "jv-message-box";
+        const icon = document.createElement("span");
+        icon.className = "jv-message-icon";
+        icon.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>';
+        const heading = document.createElement("h2");
+        heading.textContent = title;
+        const body = document.createElement("p");
+        body.textContent = text;
+        box.append(icon, heading, body);
+        if (withRetry) {
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.textContent = "Try again";
+          retry.addEventListener("click", () => window.location.reload());
+          box.append(retry);
+        }
+        playerMessage.append(box);
+        root.append(playerMessage);
+      }
+
+      async function explainPlaybackError() {
+        if (playerMessage) return;
+        let reason = "";
+        try {
+          // redirect: "manual" - a working stream answers with a redirect,
+          // which needn't be followed just to learn that.
+          const response = await fetch(PLAY_URL, { redirect: "manual" });
+          if (!response.ok && response.type !== "opaqueredirect") reason = await response.text();
+        } catch (_) {}
+        let widevineMissing = false;
+        try {
+          widevineMissing = Boolean(localStorage.getItem("widevineUnsupportedAt"));
+        } catch (_) {}
+        const cameFromDrm = new URLSearchParams(window.location.search).get("af") === "1";
+
+        if (/No eligible plans|3012/.test(reason)) {
+          showPlayerMessage(
+            "Not in your Jio plan",
+            "Jio refused this channel because your plan doesn't include it. Channels marked PAID need a separate subscription."
+          );
+        } else if (cameFromDrm && widevineMissing) {
+          showPlayerMessage(
+            "This channel needs DRM support",
+            "It only streams with Widevine DRM, which this browser doesn't have. Open JioTV Go in Chrome, Edge or Firefox to watch it.",
+            true
+          );
+        } else {
+          showPlayerMessage("Couldn't play this channel", "The stream didn't load. Please try again in a moment.", true);
+        }
+      }
+
+      player.on("error", explainPlaybackError);
+      // Flowplayer retries live streams; if one recovers, clear the message.
+      document.addEventListener(
+        "playing",
+        () => {
+          if (playerMessage) {
+            playerMessage.remove();
+            playerMessage = null;
+          }
+        },
+        true
+      );
 
       function initDpadRemoteSupport() {
         const playerRoot = document.querySelector(".flowplayer");
@@ -174,5 +296,6 @@
         }
       });
     </script>
+    <script src="/static/internal/volume.js"></script>
   </body>
 </html>

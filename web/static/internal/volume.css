@@ -1,0 +1,354 @@
+/* volume.css — styles for volume.js, the volume control shared by the HLS
+   (Flowplayer) and DRM (Shaka) player pages. Those pages run inside the
+   watch-page iframe and do not load tailwind.css (its preflight would reset
+   the players' own UI), so these styles are plain, self-contained CSS. */
+
+.jv-vol,
+.jv-hud,
+.jv-unmute {
+  --jv-accent: rgb(43, 125, 233);
+  --jv-accent-2: rgb(106, 168, 255);
+  --jv-glass: rgba(12, 14, 20, 0.62);
+  --jv-line: rgba(255, 255, 255, 0.14);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Control pill ---------------------------------------------------------- */
+
+.jv-vol {
+  position: absolute;
+  right: 16px;
+  bottom: 64px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--jv-line);
+  background: var(--jv-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.jv-vol.is-active,
+.jv-vol:hover,
+.jv-vol:focus-within {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+/* Shaka's control bar (seek bar + button row) is taller than Flowplayer's
+   thin bar: sit above it instead of covering its buttons. */
+.shaka-video-container .jv-vol {
+  bottom: 104px;
+}
+/* Step aside while a player's own quality/settings menu is open: those
+   menus open upwards from the same corner. */
+.flowplayer.has-menu-opened .jv-vol,
+.shaka-video-container:has(.shaka-overflow-menu:not(.shaka-hidden)) .jv-vol,
+.shaka-video-container:has(.shaka-settings-menu:not(.shaka-hidden)) .jv-vol {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.jv-vol-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.jv-vol-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.jv-vol-btn:active {
+  transform: scale(0.92);
+}
+.jv-vol-btn:focus-visible,
+.jv-unmute:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.jv-vol-btn svg,
+.jv-unmute svg,
+.jv-hud svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+/* Slider: a native range input (keyboard and screen-reader friendly) drawn
+   as a thin track whose filled part follows --jv-level (0-100). */
+.jv-vol-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 116px;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --jv-level: 80;
+}
+.jv-vol-range:focus {
+  outline: none;
+}
+.jv-vol-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--jv-accent-2) 0,
+    var(--jv-accent) calc(var(--jv-level) * 1%),
+    rgba(255, 255, 255, 0.22) calc(var(--jv-level) * 1%)
+  );
+  transition: height 0.15s ease;
+}
+.jv-vol-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.jv-vol-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--jv-accent-2), var(--jv-accent));
+}
+.jv-vol-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease;
+}
+.jv-vol-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.jv-vol:hover .jv-vol-range::-webkit-slider-runnable-track,
+.jv-vol-range:focus-visible::-webkit-slider-runnable-track {
+  height: 6px;
+}
+.jv-vol:hover .jv-vol-range::-webkit-slider-thumb,
+.jv-vol-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.jv-vol-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.jv-vol-value {
+  min-width: 2.4ch;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  opacity: 0.85;
+}
+
+/* --- On-screen level indicator (Android TV style) -------------------------- */
+
+.jv-hud {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  z-index: 31;
+  width: 58px;
+  height: 200px;
+  max-height: 60%;
+  border-radius: 29px;
+  overflow: hidden;
+  border: 1px solid var(--jv-line);
+  background: var(--jv-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.75);
+  opacity: 0;
+  transform: translate(12px, -50%);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.25s ease;
+}
+.jv-hud.is-shown {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.jv-hud-fill {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 80%;
+  background: linear-gradient(to top, var(--jv-accent), var(--jv-accent-2));
+  transition: height 0.15s ease;
+}
+.jv-hud.is-muted .jv-hud-fill {
+  background: rgba(255, 255, 255, 0.18);
+}
+.jv-hud-value {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.jv-hud-icon {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+
+/* --- "Tap to unmute" (shown when the browser forced muted autoplay) ------- */
+
+.jv-unmute {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 32;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--jv-line);
+  background: var(--jv-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
+  animation: jv-attention 2.4s ease-in-out infinite;
+}
+.jv-unmute[hidden] {
+  display: none;
+}
+.jv-unmute:hover {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0b0d12;
+  animation: none;
+}
+@keyframes jv-attention {
+  0%,
+  100% {
+    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7), 0 0 0 0 rgba(106, 168, 255, 0.55);
+  }
+  50% {
+    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7), 0 0 0 8px rgba(106, 168, 255, 0);
+  }
+}
+
+@media (max-width: 480px) {
+  .jv-vol {
+    right: 10px;
+    bottom: 56px;
+  }
+  .jv-vol-range {
+    width: 84px;
+  }
+  .jv-hud {
+    right: 14px;
+    width: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jv-vol,
+  .jv-hud,
+  .jv-hud-fill,
+  .jv-vol-range::-webkit-slider-runnable-track,
+  .jv-vol-range::-webkit-slider-thumb {
+    transition: none;
+  }
+  .jv-unmute {
+    animation: none;
+  }
+}
+
+/* --- Player message (player_hls.html): why a channel can't play ----------- */
+
+.jv-message {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(8, 10, 15, 0.86);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #fff;
+  text-align: center;
+}
+.jv-message-box {
+  max-width: 30rem;
+}
+.jv-message-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 196, 87, 0.16);
+  color: rgb(255, 196, 87);
+}
+.jv-message-icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.jv-message h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.jv-message p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.74);
+}
+.jv-message button {
+  margin-top: 1.1rem;
+  height: 2.6rem;
+  padding: 0 1.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b0d12;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.jv-message button:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 3px;
+}

@@ -97,6 +97,20 @@ function parseChannelRoute(pathname) {
   }
   return { mode: match[1], id: match[2] };
 }
+// Where a page should go on load so it matches catchup mode, or null.
+// Only the live page moves (to the channel's schedule) when catchup mode is
+// on, unless the link asked for live=true. A catch-up schedule that was
+// opened on purpose stays put even with the mode off, so links such as the
+// home hero's "Catch-up" button work. Flipping the switch itself still
+// navigates both ways (toggleCatchupMode).
+function catchupRedirectOnLoad(pathname, search, enabled) {
+  const route = parseChannelRoute(pathname);
+  if (!route || !enabled || route.mode !== "play") return null;
+  const params = new URLSearchParams(search);
+  if (params.get("live") === "true") return null;
+  const qs = params.toString();
+  return "/catchup/" + route.id + (qs ? "?" + qs : "");
+}
 function updateCatchupUI() {
   const btn = document.getElementById("catchup-toggle");
   const label = document.getElementById("catchup-toggle-label");
@@ -117,19 +131,9 @@ function updateCatchupUI() {
   }
   applyCatchupToCards();
   styleCatchupCards();
-  const route = parseChannelRoute(window.location.pathname);
-  if (route) {
-    const params = getCurrentUrlParams();
-    const liveOverride = params.get("live") === "true";
-    const qs = params.toString();
-    const base = enabled ? "/catchup/" : "/play/";
-    const target = base + route.id + (qs ? "?" + qs : "");
-    if (
-      (enabled && route.mode !== "catchup" && !liveOverride) ||
-      (!enabled && route.mode !== "play")
-    ) {
-      window.location.replace(target);
-    }
+  const target = catchupRedirectOnLoad(window.location.pathname, window.location.search, enabled);
+  if (target) {
+    window.location.replace(target);
   }
 }
 function toggleCatchupMode() {

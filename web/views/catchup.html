@@ -3,145 +3,93 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{.Title}} - Catchup</title>
+    <title>{{if .ChannelName}}{{.ChannelName}}{{else}}{{.Channel}}{{end}} · Catch-up · {{.Title}}</title>
     {{ template "styling" . }}
   </head>
-  <body class="bg-base-200 min-h-screen">
+  <body>
     {{template "navbar" .}}
 
-    <div class="container mx-auto p-4 sm:p-6">
-      <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-          Catchup - {{.Channel}}
-          <span class="text-base font-normal text-base-content/50"
-            >({{.CurrentDate}})</span
-          >
-        </h1>
-        <div class="join">
+    <main class="tv-page">
+      <header class="tv-page-head">
+        <div>
+          <p class="tv-kicker">Catch-up</p>
+          <h1 class="tv-page-title">{{if .ChannelName}}{{.ChannelName}}{{else}}{{.Channel}}{{end}}</h1>
+          {{if .CurrentDate}}<p class="tv-page-sub">Programmes from {{.CurrentDate}}</p>{{end}}
+        </div>
+        <nav class="tv-actions" aria-label="Choose a day">
+          {{if not .Error}}
           {{if .ShowPrev}}
-          <a href="?offset={{.PrevOffset}}" class="join-item btn"
-            >Previous Day</a
-          >
+          <a href="?offset={{.PrevOffset}}" class="tv-pill">‹ Previous day</a>
           {{else}}
-          <button class="join-item btn btn-disabled">Previous Day</button>
+          <span class="tv-pill" aria-disabled="true">‹ Previous day</span>
           {{end}}
-
-          <a href="?offset=0" class="join-item btn">Today</a>
-
+          <a href="?offset=0" class="tv-pill{{if eq .Offset 0}} is-current{{end}}"{{if eq .Offset 0}} aria-current="date"{{end}}>Today</a>
           {{if .ShowNext}}
-          <a href="?offset={{.NextOffset}}" class="join-item btn">Next Day</a>
+          <a href="?offset={{.NextOffset}}" class="tv-pill">Next day ›</a>
           {{else}}
-          <button class="join-item btn btn-disabled">Next Day</button>
+          <span class="tv-pill" aria-disabled="true">Next day ›</span>
           {{end}}
-        </div>
-      </div>
+          {{end}}
+          <a href="/play/{{.Channel}}?live=true" class="tv-btn tv-btn-primary">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd" />
+            </svg>
+            <span>Watch live</span>
+          </a>
+        </nav>
+      </header>
 
-      {{if .Error}} {{if .LivePlayURL}}
-      <div class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div
-          class="card bg-base-100 border border-base-300/50 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-        >
-          <figure class="relative h-48">
-            <img
-              src="https://jiotvimages.cdn.jio.com/dare_images/images/{{$.Channel}}.png"
-              alt="Watch Live"
-              class="w-full h-full object-cover"
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-            />
-            <div
-              class="absolute inset-0 hidden items-center justify-center bg-base-200 text-base font-semibold"
-            >
-              {{$.Channel}}
-            </div>
-            <div
-              class="absolute bottom-0 left-0 right-0 bg-linear-to-t from-black to-transparent p-4"
-            >
-              <h2 class="card-title text-white text-sm">Watch Live</h2>
-            </div>
-          </figure>
-          <div class="card-body p-4">
-            <p class="text-sm line-clamp-2">
-              Catchup unavailable for this channel.
-            </p>
-            <div class="card-actions justify-end mt-4">
-              <a href="{{.LivePlayURL}}" class="btn btn-primary btn-sm w-full"
-                >Watch Live</a
-              >
-            </div>
-          </div>
-        </div>
+      {{if .Error}}
+      <div class="tv-message" role="alert">
+        <span class="tv-message-icon is-error">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+          </svg>
+        </span>
+        <h2>No catch-up here</h2>
+        <p>{{.Error}}</p>
       </div>
-      {{end}}
-      <div class="alert alert-error mt-6">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="stroke-current shrink-0 h-6 w-6"
-          fill="none"
-          viewBox="0 0 24 24"
+      {{else if .Data}}
+      <div class="tv-episodes">
+        {{ range .Data }}
+        <a
+          class="tv-episode"
+          href="{{if .IsLive}}/play/{{$.Channel}}?live=true{{else}}/catchup/play/{{$.Channel}}?start={{.startEpoch}}&end={{.endEpoch}}&srno={{.srno}}&showname={{.showname | urlquery}}&description={{.description | urlquery}}&poster={{.episodePoster | urlquery}}&showtime={{.showtime | urlquery}}{{end}}"
         >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        <span>{{.Error}}</span>
+          <div class="tv-episode-art">
+            <span class="tv-episode-fallback">{{.showname}}</span>
+            {{if .episodePoster}}
+            <img src="/jtvposter/{{.episodePoster}}" alt="" loading="lazy" onerror="this.remove()" />
+            {{end}}
+            <span class="tv-badges">
+              {{if .IsLive}}<span class="tv-live-badge">LIVE</span>{{else}}<span class="tv-badge">{{.showtime}}</span>{{end}}
+            </span>
+            <span class="tv-episode-play" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd" />
+              </svg>
+            </span>
+          </div>
+          <div>
+            <h2 class="tv-episode-title">{{.showname}}</h2>
+            <p class="tv-episode-meta">{{.showtime}} – {{.endtime}}{{if .IsLive}} · On now{{end}}</p>
+            {{if .description}}<p class="tv-episode-desc">{{.description}}</p>{{end}}
+          </div>
+        </a>
+        {{ end }}
       </div>
       {{else}}
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {{if .Data}} {{ range .Data }}
-        <div
-          class="card bg-base-100 border border-base-300/50 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-        >
-          <figure class="relative h-48">
-            <img
-              src="https://jiotvimages.cdn.jio.com/dare_images/shows/{{.episodePoster}}"
-              alt="{{.showname}}"
-              class="w-full h-full object-cover"
-              onerror="const attempts = parseInt(this.dataset.onerrorAttempts || '0', 10); if (attempts < 3) { this.dataset.onerrorAttempts = attempts + 1; this.src = 'https://jiotvimages.cdn.jio.com/dare_images/images/{{$.Channel}}.png'; } else { this.style.display = 'none'; }"
-            />
-            <div
-              class="absolute bottom-0 left-0 right-0 bg-linear-to-t from-black to-transparent p-4"
-            >
-              <h2 class="card-title text-white text-sm">{{.showname}}</h2>
-            </div>
-          </figure>
-          <div class="card-body p-4">
-            <div
-              class="flex justify-between items-center text-xs text-base-content/50 mb-2"
-            >
-              <span>{{.showtime}} - {{.endtime}}</span>
-            </div>
-            <p class="text-sm line-clamp-2">{{.description}}</p>
-            <div class="card-actions justify-end mt-4">
-              {{if .IsLive}}
-              <a
-                href="/play/{{$.Channel}}?live=true"
-                class="btn btn-accent btn-sm w-full"
-                >Watch Live</a
-              >
-              {{else}}
-              <a
-                href="/catchup/play/{{$.Channel}}?start={{.startEpoch}}&end={{.endEpoch}}&srno={{.srno}}&showname={{.showname | urlquery}}&description={{.description | urlquery}}&poster={{.episodePoster | urlquery}}&showtime={{.showtime | urlquery}}"
-                class="btn btn-primary btn-sm w-full"
-                >Watch Now</a
-              >
-              {{end}}
-            </div>
-          </div>
-        </div>
-        {{end}} {{else}}
-        <div class="col-span-full text-center py-10">
-          <h3 class="text-lg font-semibold text-base-content/70">
-            No episodes found for this date.
-          </h3>
-        </div>
-        {{end}}
+      <div class="tv-message">
+        <span class="tv-message-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+          </svg>
+        </span>
+        <h2>Nothing to replay</h2>
+        <p>No programmes were found for this day. Try another day.</p>
       </div>
       {{end}}
-    </div>
+    </main>
 
     <script src="/static/internal/utils.js"></script>
     <script src="/static/internal/common.js"></script>

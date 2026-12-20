@@ -92,23 +92,35 @@
       </svg>
       <span>Filters</span>
     </button>
+    <!-- tv_select.js replaces this with a themed dropdown and keeps it (hidden)
+         as the source of truth, so channels.js works unchanged. -->
     <select
       id="portexe-quality-select"
       class="tv-pill"
       onchange="onQualityChange(this)"
       aria-label="Stream quality"
+      data-tv-select="Quality"
+      data-order="auto,high,medium,low"
     >
       {{ range $key, $value := .Qualities }}
-      <option value="{{$key}}">{{$value}}</option>
+      <option
+        value="{{$key}}"
+        data-name="{{if eq $key "auto"}}Auto{{else}}{{$value}}{{end}}"
+        data-hint="{{if eq $key "auto"}}Adjusts to your connection{{else if eq $key "high"}}Best picture{{else if eq $key "medium"}}Balanced{{else if eq $key "low"}}Saves data{{end}}"
+      >{{$value}}</option>
       {{ end }}
     </select>
   </div>
   {{ end }}
   <div class="tv-topbar-end">
-    {{ if .player_url }}
-    <label class="flex items-center gap-2 cursor-pointer">
-      <span id="player-mode-label" class="font-medium text-xs sm:text-sm text-base-content/70">auto</span>
-      <input id="player-mode-toggle" type="checkbox" class="nav-switch" onchange="togglePlayerMode()" role="switch" aria-label="Toggle player mode" />
+    {{ if .player_url_js }}
+    <!-- Live watch page only: play.html defines togglePlayerMode(). -->
+    <label
+      class="tooltip tooltip-bottom flex items-center gap-2 cursor-pointer"
+      data-tip="Auto tries the HD (DRM) player and switches to the compatible player if it fails. HD always uses the HD player."
+    >
+      <span class="font-medium text-xs sm:text-sm text-base-content/70">Player: <span id="player-mode-label">auto</span></span>
+      <input id="player-mode-toggle" type="checkbox" class="nav-switch" onchange="togglePlayerMode()" role="switch" aria-label="Always use the HD (DRM) player" />
     </label>
     {{ end }}
     <div class="flex items-center gap-1">
@@ -157,10 +169,13 @@
       </svg>
     </label>
     <time id="tv-clock" class="tv-clock" aria-label="Current time"></time>
-    {{ if .player_url }}
+    {{ if or .player_url .ShowBack }}
+    <!-- Content pages (watch, catch-up, premium) show Back; the home page
+         shows Login/Logout. remote.js presses this for a remote's Back key. -->
     <button
       class="tv-pill"
-      onclick="window.history.back()"
+      data-tv-back
+      onclick="tvGoBack()"
       aria-label="Go back to previous page"
     >
       <svg
@@ -204,5 +219,20 @@
     {{ end }}
   </div>
 </header>
+<script>
+  // Back to the previous page of this app, or to the home page when there is
+  // none (a catch-up or watch link opened directly, a new tab).
+  function tvGoBack() {
+    let cameFromHere = false;
+    try {
+      cameFromHere = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
+    } catch (_) {}
+    if (cameFromHere && window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = "/";
+    }
+  }
+</script>
 <script src="/static/internal/clock.js" defer></script>
 {{ end }}

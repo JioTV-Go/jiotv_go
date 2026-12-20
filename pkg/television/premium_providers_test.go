@@ -322,3 +322,21 @@ func TestResolvePremiumProviderIDFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestPremiumProviderName(t *testing.T) {
+	tests := []struct {
+		identifier string
+		want       string
+	}{
+		{"Z0177", "FanCode"},
+		{"z0177", "FanCode"},
+		{"fancode", "FanCode"},
+		{"200169", ""},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := PremiumProviderName(tt.identifier); got != tt.want {
+			t.Errorf("PremiumProviderName(%q) = %q, want %q", tt.identifier, got, tt.want)
+		}
+	}
+}

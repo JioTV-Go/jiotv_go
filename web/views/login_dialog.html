@@ -1,27 +1,32 @@
 {{ define "login_dialog" }}
-<dialog id="login_modal" class="modal modal-bottom sm:modal-middle">
-  <form method="dialog" class="modal-box">
-    <div class="flex flex-col items-center gap-3 mb-4">
+<dialog id="login_modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="login-title">
+  <form method="dialog" class="modal-box tv-dialog-box is-narrow">
+    <div class="flex flex-col items-center gap-3 mb-5 text-center">
       <span class="brand-gradient flex items-center justify-center size-12 rounded-2xl shadow-md">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="white" class="w-6 h-6" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125z" />
         </svg>
       </span>
-      <h3 class="font-bold text-xl tracking-tight">Sign in to JioTV Go</h3>
-      <p class="text-sm text-base-content/60 -mt-1">We'll text a one-time password to your Jio number.</p>
+      <h3 id="login-title" class="text-2xl font-bold tracking-tight">Sign in to {{ .Title }}</h3>
+      <p class="text-sm text-base-content/65 -mt-1">We'll text a one-time password to your Jio number.</p>
     </div>
     <div class="flex flex-col gap-3">
-      <label for="number" class="label text-sm font-medium">Jio Mobile Number</label>
-      <input
-        id="number"
-        type="tel"
-        class="input input-bordered w-full"
-        placeholder="9876543210"
-        pattern="[0-9]{10}"
-        minlength="10"
-        maxlength="10"
-      />
-      <button onclick="loginOTPClick()" class="btn btn-primary w-full">Send OTP</button>
+      <label for="number" class="text-sm font-semibold">Jio mobile number</label>
+      <div class="flex items-center gap-2">
+        <span class="tv-pill pointer-events-none" aria-hidden="true">+91</span>
+        <input
+          id="number"
+          type="tel"
+          inputmode="numeric"
+          autocomplete="tel-national"
+          class="tv-input"
+          placeholder="9876543210"
+          pattern="[0-9]{10}"
+          minlength="10"
+          maxlength="10"
+        />
+      </div>
+      <button onclick="loginOTPClick()" class="tv-btn tv-btn-primary is-block mt-2">Send OTP</button>
     </div>
   </form>
   <form method="dialog" class="modal-backdrop">
@@ -29,22 +34,25 @@
   </form>
 </dialog>
 <!-- Verify OTP Modal -->
-<dialog id="verify_otp_modal" class="modal modal-bottom sm:modal-middle">
-  <form method="dialog" class="modal-box">
-    <h3 class="font-bold text-xl tracking-tight mb-4">Verify OTP</h3>
+<dialog id="verify_otp_modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="verify-otp-title">
+  <form method="dialog" class="modal-box tv-dialog-box is-narrow">
+    <h3 id="verify-otp-title" class="text-2xl font-bold tracking-tight mb-1">Enter the code</h3>
+    <p class="text-sm text-base-content/65 mb-5">Type the 6-digit OTP we just sent you.</p>
     <div class="flex flex-col gap-3">
-      <label for="otp" class="label text-sm font-medium">Enter the 6-digit code</label>
+      <label for="otp" class="text-sm font-semibold">One-time password</label>
       <input
         id="otp"
-        type="number"
-        class="input input-bordered w-full tracking-widest"
-        placeholder="543210"
-        max="999999"
-        min="100000"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        class="tv-input tracking-[0.4em] text-center text-lg"
+        placeholder="••••••"
+        pattern="[0-9]{6}"
+        maxlength="6"
         required
       />
-      <button onclick="loginOTPVerifyClick()" class="btn btn-primary w-full">
-        Verify
+      <button onclick="loginOTPVerifyClick()" class="tv-btn tv-btn-primary is-block mt-2">
+        Verify and sign in
       </button>
     </div>
   </form>
@@ -53,30 +61,30 @@
   </form>
 </dialog>
 <dialog id="otp_success_modal" class="modal modal-bottom sm:modal-middle">
-  <form method="dialog" class="modal-box">
+  <form method="dialog" class="modal-box tv-dialog-box is-narrow">
     <div class="flex flex-col items-center gap-3 text-center">
       <span class="flex size-12 items-center justify-center rounded-full bg-success/15 text-success">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-6" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 4.5 4.5 10.5-10.5" />
         </svg>
       </span>
-      <h3 class="font-bold text-xl tracking-tight">You’re signed in</h3>
-      <p class="text-sm text-base-content/60">Your channels will reload now.</p>
-      <button value="continue" class="btn btn-primary w-full">Continue</button>
+      <h3 class="text-2xl font-bold tracking-tight">You’re signed in</h3>
+      <p class="text-sm text-base-content/65">Your channels will reload now.</p>
+      <button value="continue" class="tv-btn tv-btn-primary is-block mt-2">Continue</button>
     </div>
   </form>
 </dialog>
 <dialog id="otp_error_modal" class="modal modal-bottom sm:modal-middle">
-  <form method="dialog" class="modal-box">
+  <form method="dialog" class="modal-box tv-dialog-box is-narrow">
     <div class="flex flex-col items-center gap-3 text-center">
       <span class="flex size-12 items-center justify-center rounded-full bg-error/15 text-error">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-6" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
         </svg>
       </span>
-      <h3 class="font-bold text-xl tracking-tight">Something went wrong</h3>
-      <p id="otp-error-message" class="text-sm text-base-content/60"></p>
-      <button value="close" class="btn btn-primary w-full">Try again</button>
+      <h3 class="text-2xl font-bold tracking-tight">Something went wrong</h3>
+      <p id="otp-error-message" class="text-sm text-base-content/65"></p>
+      <button value="close" class="tv-btn tv-btn-primary is-block mt-2">Try again</button>
     </div>
   </form>
 </dialog>

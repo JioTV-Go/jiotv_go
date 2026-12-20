@@ -459,7 +459,7 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 			utils.Log.Printf("Custom channel with ID %s not found", channelID)
 			return internalUtils.NotFoundError(c, fmt.Sprintf("Custom channel with ID %s not found", channelID))
 		}
-		internalUtils.SetCacheHeader(c, 3600)
+		internalUtils.SetNoCacheHeader(c)
 		return c.Render("views/player_hls", fiber.Map{
 			"play_url": channel.URL,
 		})
@@ -470,8 +470,12 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 
 	drmMpdOutput, err := getDrmMpd(channelID, quality)
 
-	// If getting DRM MPD failed, try refreshing tokens forcefully and retry with multiple attempts
-	if err != nil {
+	// A channel outside the account's plan is refused whatever the tokens
+	// are; refreshing them would only add load on Jio's auth service.
+	if err != nil && isNotInPlanError(err) {
+		utils.Log.Printf("Channel %s is not included in this account's plan: %v", channelID, err)
+	} else if err != nil {
+		// If getting DRM MPD failed, try refreshing tokens forcefully and retry
 		utils.Log.Printf("First attempt to get DRM MPD failed: %v. Attempting recovery with forced credentials refresh...", err)
 
 		// Force refresh credentials (bypasses 30-second interval for error recovery)
@@ -503,7 +507,7 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 	if err != nil || drmMpdOutput == nil || drmMpdOutput.PlayUrl == "" {
 		// Use requested quality (default high) for HLS fallback to ensure best available quality first
 		play_url := utils.BuildHLSPlayURL(quality, channelID)
-		internalUtils.SetCacheHeader(c, 3600)
+		internalUtils.SetNoCacheHeader(c)
 		return c.Render("views/player_hls", fiber.Map{
 			"play_url": play_url,
 		})
@@ -521,6 +525,17 @@ func LiveMpdHandler(c *fiber.Ctx) error {
 		"hls_player_fallback_url": hlsPlayerFallbackURL,
 		"player_mode":             playerMode, // Pass mode to template
 	})
+}
+
+// isNotInPlanError reports whether Jio refused a channel because the
+// account's plan does not include it (HTTP 403, code 3012 "No eligible plans
+// found"), as opposed to an expired token or a transient failure.
+func isNotInPlanError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "No eligible plans") || strings.Contains(msg, `"code":3012`)
 }
 
 func generateDateTime() string {

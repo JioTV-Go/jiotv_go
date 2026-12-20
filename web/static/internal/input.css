@@ -341,6 +341,113 @@ select.tv-pill {
   background-size: 0.3rem 0.3rem, 0.3rem 0.3rem;
   background-repeat: no-repeat;
 }
+/* The list that opens is the browser's own menu: give its options the theme
+   colours, or they inherit the pill's light text on the browser's default
+   white background in the dark theme. */
+select.tv-pill option {
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  font-weight: 600;
+}
+select.tv-pill option:checked {
+  background-color: var(--color-primary);
+  color: var(--color-primary-content);
+}
+/* A select keeps focus after its menu closes; don't leave it lit up like a
+   keyboard-focused pill unless the keyboard is actually driving. */
+html:not(.tv-keys) select.tv-pill:focus-visible:not(:hover) {
+  background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  color: inherit;
+  transform: none;
+  box-shadow: 0 0 0 2px var(--tv-focus);
+}
+
+/* Themed dropdown (tv_select.js): a pill button and a rounded menu that
+   replace the browser's square select list. */
+.tv-select {
+  position: relative;
+  display: inline-flex;
+}
+.tv-select-button .tv-select-chevron {
+  width: 0.95rem;
+  height: 0.95rem;
+  opacity: 0.7;
+  transition: transform 0.2s var(--tv-ease);
+}
+.tv-select.is-open .tv-select-chevron {
+  transform: rotate(180deg);
+}
+.tv-select-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: max(100%, 15.5rem);
+  padding: 0.4rem;
+  border-radius: 1.1rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  background: var(--color-base-100);
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.6);
+  transform-origin: top right;
+  animation: tv-menu-in 0.16s var(--tv-ease);
+}
+@keyframes tv-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.tv-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.tv-select-option:hover,
+.tv-select-option:focus-visible {
+  outline: none;
+  background: color-mix(in oklab, var(--color-base-content) 9%, transparent);
+}
+.tv-select-option:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--tv-focus);
+}
+.tv-select-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.tv-select-option-name {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.tv-select-option-hint {
+  font-size: 0.75rem;
+  color: color-mix(in oklab, var(--color-base-content) 58%, transparent);
+}
+.tv-select-check {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--color-primary);
+  opacity: 0;
+}
+.tv-select-option[aria-selected="true"] .tv-select-check {
+  opacity: 1;
+}
+.tv-select-option[aria-selected="true"] .tv-select-option-name {
+  color: var(--color-primary);
+}
 
 .tv-clock {
   font-size: 1.15rem;
@@ -982,6 +1089,249 @@ html:not(.tv-keys) .tv-card:hover .favorite-btn,
   margin: 0 calc(var(--tv-gutter) * -1);
 }
 
+/* Programme tags under Now Playing (epg.js renders them as daisyUI badges) */
+.tv-panel .badge {
+  height: auto;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  border-color: color-mix(in oklab, var(--color-base-content) 18%, transparent);
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* Catch-up replays: same shape as the LIVE badge, in the brand colour */
+.tv-replay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* --- Content pages (catch-up, premium) ------------------------------------ */
+
+.tv-page {
+  padding: 0.75rem var(--tv-gutter) 2.5rem;
+}
+.tv-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+.tv-page-title {
+  margin-top: 0.25rem;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.tv-page-sub {
+  margin-top: 0.4rem;
+  font-size: 0.95rem;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+}
+.tv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.tv-pill.is-current {
+  border-color: transparent;
+  background-color: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.tv-pill[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Episode (16:9) and poster (2:3) cards. The whole card is one link, so a
+   remote needs a single press per item. */
+.tv-episodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: 1.6rem 1.25rem;
+}
+.tv-posters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 1.6rem 1.25rem;
+}
+.tv-episode {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  outline: none;
+}
+.tv-episode:focus-visible {
+  outline: none;
+}
+.tv-episode-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 1rem;
+  background-color: var(--color-base-100);
+  background-image: radial-gradient(
+    18rem 10rem at 80% 20%,
+    color-mix(in oklab, var(--color-primary) 22%, transparent),
+    transparent 70%
+  );
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  transition: transform 0.24s var(--tv-ease), box-shadow 0.24s ease;
+}
+.tv-episode-art.is-poster {
+  aspect-ratio: 2 / 3;
+}
+.tv-episode-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Shown when there is no artwork (or it fails to load and is removed) */
+.tv-episode-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  font-weight: 700;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+.tv-episode-play {
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.2s ease, transform 0.2s var(--tv-ease);
+}
+.tv-episode-play svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+html:not(.tv-keys) .tv-episode:hover .tv-episode-art,
+.tv-episode:focus-visible .tv-episode-art {
+  transform: scale(1.03);
+  box-shadow: 0 0 0 3px var(--tv-focus), 0 20px 40px -16px rgb(0 0 0 / 0.8);
+}
+html:not(.tv-keys) .tv-episode:hover .tv-episode-play,
+.tv-episode:focus-visible .tv-episode-play {
+  opacity: 1;
+  transform: none;
+}
+.tv-episode-title {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-episode-meta {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+.tv-episode-desc {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Errors and empty states */
+.tv-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 36rem;
+  margin: 2rem auto;
+  padding: 2.5rem 1.75rem;
+  border-radius: 1.4rem;
+  text-align: center;
+  background: var(--color-base-100);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+.tv-message h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.tv-message p {
+  font-size: 0.92rem;
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.tv-message-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
+}
+.tv-message-icon.is-error {
+  background: color-mix(in oklab, var(--color-error) 16%, transparent);
+  color: var(--color-error);
+}
+.tv-message-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Dialog text fields (login) */
+.tv-input {
+  width: 100%;
+  height: 3rem;
+  padding: 0 1.1rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  font-size: 1rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.tv-input:focus,
+.tv-input:focus-visible {
+  outline: none;
+  border-color: var(--tv-focus);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tv-focus) 28%, transparent);
+}
+.tv-dialog-box.is-narrow {
+  width: min(28rem, 94vw);
+}
+.tv-btn.is-block {
+  width: 100%;
+  justify-content: center;
+}
+
 /* --- Small screens ------------------------------------------------------- */
 
 @media (max-width: 640px) {
@@ -1000,9 +1350,13 @@ html:not(.tv-keys) .tv-card:hover .favorite-btn,
     flex-basis: 100%;
     max-width: none;
   }
-  .tv-topbar-center .tv-pill {
+  .tv-topbar-center .tv-pill,
+  .tv-topbar-center .tv-select {
     flex: 1 1 0;
     justify-content: center;
+  }
+  .tv-topbar-center .tv-select .tv-pill {
+    width: 100%;
   }
   .tv-topbar-end {
     gap: 0.6rem;

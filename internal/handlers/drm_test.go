@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http/httptest"
 	"reflect"
 	"testing"
@@ -251,4 +252,25 @@ func TestLiveManifestHandlers(t *testing.T) {
 			t.Errorf("Expected 500 Internal Server Error due to TV unauthenticated, got %d", resp.StatusCode)
 		}
 	})
+}
+
+func TestIsNotInPlanError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		{"jio plan refusal", errors.New("Request failed with status code: 403\nresponse: {\"code\":3012,\"message\":\"No eligible plans found\"}"), true},
+		{"message only", errors.New("No eligible plans found"), true},
+		{"expired token", errors.New("Request failed with status code: 419\nresponse: {\"code\":419,\"message\":\"token expired\"}"), false},
+		{"network", errors.New("dial tcp: i/o timeout"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isNotInPlanError(tt.err); got != tt.want {
+				t.Errorf("isNotInPlanError(%v) = %v, want %v", tt.err, got, tt.want)
+			}
+		})
+	}
 }

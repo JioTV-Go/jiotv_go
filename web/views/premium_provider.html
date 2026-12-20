@@ -3,65 +3,73 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ .Title }}</title>
+    <title>{{ .ProviderName }} · {{ .Title }}</title>
     {{ template "styling" . }}
   </head>
 
   <body>
     {{ template "navbar" . }}
 
-    <div class="container mx-auto p-4">
-      <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+    <main class="tv-page">
+      <header class="tv-page-head">
         <div>
-          <h1 class="text-2xl font-bold">{{ .ProviderName }}</h1>
-          <p class="text-sm text-gray-500 mt-1">
-            Browse premium items and play them directly in the web player.
-          </p>
+          <p class="tv-kicker">Premium</p>
+          <h1 class="tv-page-title">{{ .ProviderName }}</h1>
+          <p class="tv-page-sub">Titles from your Jio plan, played right here.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <a href="/" class="btn btn-ghost rounded-xl">Back to channels</a>
+        <div class="tv-actions">
+          <a href="/" class="tv-pill">‹ Channels</a>
           {{if .ProviderURL}}
-          <a href="{{.ProviderURL}}" target="_blank" rel="noopener noreferrer" class="btn btn-outline rounded-xl">Open provider site</a>
+          <a href="{{.ProviderURL}}" target="_blank" rel="noopener noreferrer" class="tv-pill">Open provider site ↗</a>
           {{end}}
         </div>
-      </div>
-      {{if .Message}}
-      <p class="text-xs text-gray-500 mb-4">Provider API: {{.Message}}</p>
-      {{end}}
+      </header>
 
       {{if .Items}}
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+      <div class="tv-posters">
         {{range $item := .Items}}
         <a
+          class="tv-episode"
           href="/premium/providers/{{$.ProviderID}}/play?streamType={{$item.StreamType}}{{if $item.ChannelID}}&channelId={{$item.ChannelID}}{{end}}{{if $item.ContentID}}&contentId={{$item.ContentID}}{{end}}{{if $item.SubCategoryID}}&subCategoryId={{$item.SubCategoryID}}{{end}}"
-          class="card relative border border-primary shadow-lg hover:shadow-xl hover:bg-base-300 transition-all duration-200 ease-in-out scale-100 hover:scale-105"
         >
-          <figure class="aspect-[2/3] overflow-hidden rounded-t-xl bg-gray-200">
+          <div class="tv-episode-art is-poster">
+            <span class="tv-episode-fallback">{{$item.Title}}</span>
             {{if $item.ImageURL}}
-            <img src="{{$item.ImageURL}}" loading="lazy" alt="{{$item.Title}}" class="w-full h-full object-cover" />
-            {{else}}
-            <div class="w-full h-full flex items-center justify-center text-xs text-gray-500">No image</div>
+            <img src="{{$item.ImageURL}}" loading="lazy" alt="" onerror="this.remove()" />
             {{end}}
-          </figure>
-          <div class="p-2 sm:p-3">
-            <h2 class="font-bold text-sm line-clamp-2">{{$item.Title}}</h2>
-            {{if $item.Subtitle}}
-            <p class="text-xs text-gray-500 line-clamp-1 mt-1">{{$item.Subtitle}}</p>
-            {{end}}
+            <span class="tv-episode-play" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd" />
+              </svg>
+            </span>
+          </div>
+          <div>
+            <h2 class="tv-episode-title">{{$item.Title}}</h2>
+            {{if $item.Subtitle}}<p class="tv-episode-meta">{{$item.Subtitle}}</p>{{end}}
           </div>
         </a>
         {{end}}
       </div>
       {{else}}
-      <div class="p-6 text-center border border-primary rounded-xl">
-        <h2 class="text-lg font-semibold">No in-app streams found</h2>
-        <p class="mt-2 text-sm text-gray-500">
-          This premium provider is detected for your account, but the current provider catalog API returned no playable entries.
-        </p>
+      <div class="tv-message">
+        <span class="tv-message-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125z" />
+          </svg>
+        </span>
+        <h2>Nothing to play here yet</h2>
+        <p>This provider is on your plan, but its catalogue returned no titles that play in this app.</p>
       </div>
       {{end}}
-    </div>
 
+      {{if .Message}}
+      <p class="tv-page-sub mt-6">Provider message: {{.Message}}</p>
+      {{end}}
+    </main>
+
+    <script src="/static/internal/utils.js"></script>
+    <script src="/static/internal/common.js"></script>
+    <script src="/static/internal/remote.js"></script>
     {{ template "footer" . }}
   </body>
 </html>
