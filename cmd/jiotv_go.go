@@ -116,6 +116,8 @@ func JioTVServer(jiotvServerConfig JioTVServerConfig) error {
 	app.Get("/render.ts", handlers.RenderTSHandler)
 	app.Get("/render.key", handlers.RenderKeyHandler)
 	app.Get("/channels", handlers.ChannelsHandler)
+	app.Get("/favorites", handlers.FavoritesHandler)
+	app.Post("/favorites", handlers.SaveFavoritesHandler)
 	app.Get("/playlist.m3u", handlers.PlaylistHandler)
 	app.Get("/play/:id", handlers.PlayHandler)
 	app.Get("/player/:id", handlers.PlayerHandler)

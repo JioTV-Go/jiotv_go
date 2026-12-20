@@ -126,6 +126,13 @@ func SetCacheHeader(c *fiber.Ctx, maxAge int) {
 	c.Response().Header.Set("Cache-Control", fmt.Sprintf("public, max-age=%d", maxAge))
 }
 
+// SetNoCacheHeader makes browsers fetch a page again on every visit. Used for
+// the watch and player pages: they are cheap to render, and a long cache kept
+// serving an outdated player after an upgrade.
+func SetNoCacheHeader(c *fiber.Ctx) {
+	c.Response().Header.Set("Cache-Control", "no-cache")
+}
+
 // SetMustRevalidateHeader sets a cache header that must revalidate
 func SetMustRevalidateHeader(c *fiber.Ctx, maxAge int) {
 	c.Response().Header.Set("Cache-Control", fmt.Sprintf("public, must-revalidate, max-age=%d", maxAge))

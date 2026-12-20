@@ -24,8 +24,11 @@
   };
 
   function isVisible(el) {
+    // Closed dialogs keep their content laid out (daisyUI modals hide with
+    // visibility/opacity, not display), and their controls cannot take focus.
+    if (el.closest("dialog:not([open])")) return false;
     if (typeof el.checkVisibility === "function") {
-      return el.checkVisibility();
+      return el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
     }
     const r = el.getBoundingClientRect();
     return r.width > 0 || r.height > 0;
@@ -90,13 +93,88 @@
     return best;
   }
 
+  // While navigating with keys, mark <html> with .tv-keys so pages can ignore
+  // hover from a pointer that merely rests over the content (scrolling moves
+  // elements under it and the browser re-fires hover). The pointer counts
+  // again only once it actually moves.
+  const root = document.documentElement;
+  let lastPointer = null;
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      const moved = !lastPointer || lastPointer.x !== e.clientX || lastPointer.y !== e.clientY;
+      lastPointer = { x: e.clientX, y: e.clientY };
+      if (moved) root.classList.remove("tv-keys");
+    },
+    { passive: true }
+  );
+
+  const VOLUME_KEYS = {
+    m: "mute",
+    M: "mute",
+    AudioVolumeMute: "mute",
+    "+": "up",
+    "=": "up",
+    AudioVolumeUp: "up",
+    "-": "down",
+    _: "down",
+    AudioVolumeDown: "down",
+  };
+
+  function isTextEntry(el) {
+    if (!el) return false;
+    if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+    return el.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(el.type);
+  }
+
+  // The player frame's volume control (volume.js), if it is ready.
+  function playerVolume() {
+    const frame = document.getElementById("playerIframe");
+    try {
+      const volume = frame && frame.contentWindow && frame.contentWindow.jiotvVolume;
+      return volume && volume.ready() ? volume : null;
+    } catch (_) {
+      return null; // cross-origin player frame
+    }
+  }
+
+  function forwardVolumeKey(e) {
+    const action = VOLUME_KEYS[e.key];
+    if (!action || isTextEntry(document.activeElement)) return false;
+    const volume = playerVolume();
+    if (!volume) return false;
+    e.preventDefault();
+    if (action === "mute") volume.toggleMute();
+    else volume.step(action === "up" ? 0.05 : -0.05);
+    return true;
+  }
+
+  // Browsers may start a channel muted until the user does something. The
+  // first real click, tap or key press on the watch page (outside the
+  // player too, e.g. a remote's arrow keys) turns the sound on, unless the
+  // user muted on purpose. Volume keys are left to forwardVolumeKey.
+  function wakePlayerSound(e) {
+    if (!e.isTrusted) return;
+    if (e.type === "keydown" && VOLUME_KEYS[e.key]) return;
+    const volume = playerVolume();
+    if (volume && typeof volume.unmuteIfForced === "function") volume.unmuteIfForced();
+  }
+  document.addEventListener("pointerdown", wakePlayerSound, true);
+  document.addEventListener("keydown", wakePlayerSound, true);
+
   function focusElement(el) {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }
 
   document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // Volume keys on the watch page: the player lives in an iframe, so pass
+    // them to its volume control (volume.js) instead of making the user
+    // click into the video first. Checked before the Shift filter below,
+    // because "+" needs Shift on most keyboards.
+    if (forwardVolumeKey(e)) return;
+    if (e.shiftKey) return;
     const isBackKey =
       e.key === "Escape" ||
       e.key === "Backspace" ||
@@ -109,8 +187,13 @@
       const active = document.activeElement;
       if (keepsArrowKeys(active)) return;
       if (e.key === "Backspace" && active !== document.body) return;
-      // Player pages: Back returns to the previous page, like a TV remote.
-      if (document.getElementById("playerIframe")) {
+      // Pages with a Back button in the top bar (watch, catch-up, premium):
+      // a remote's Back does the same, like on a TV.
+      const backButton = document.querySelector("[data-tv-back]");
+      if (backButton) {
+        e.preventDefault();
+        backButton.click();
+      } else if (document.getElementById("playerIframe")) {
         e.preventDefault();
         window.history.back();
       }
@@ -145,6 +228,7 @@
     }
     if (next) {
       e.preventDefault();
+      root.classList.add("tv-keys");
       focusElement(next);
     }
   });

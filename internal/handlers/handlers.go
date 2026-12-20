@@ -1172,9 +1172,17 @@ func PremiumProviderWatchHandler(c *fiber.Ctx) error {
 			}
 		}
 	}
+	// Not on the account's provider list (e.g. a bookmarked link): show the
+	// known name instead of the raw code such as "Z0177".
+	if providerName == providerIdentifier {
+		if knownName := television.PremiumProviderName(providerIdentifier); knownName != "" {
+			providerName = knownName
+		}
+	}
 
 	return c.Render("views/premium_provider", fiber.Map{
 		"Title":        Title,
+		"ShowBack":     true,
 		"ProviderName": providerName,
 		"ProviderID":   catalogResult.ProviderID,
 		"ProviderURL":  providerURL,
@@ -1257,7 +1265,7 @@ func PremiumPlayerHandler(c *fiber.Ctx) error {
 		playURL += "&hdnea=" + url.QueryEscape(hdnea)
 	}
 
-	internalUtils.SetCacheHeader(c, 3600)
+	internalUtils.SetNoCacheHeader(c)
 	return c.Render("views/player_hls", fiber.Map{
 		"play_url": playURL,
 	})
@@ -1295,7 +1303,7 @@ func PlayHandler(c *fiber.Ctx) error {
 		player_url = "/player/" + id + "?q=" + quality
 	}
 	playerURLJSON, _ := json.Marshal(player_url)
-	internalUtils.SetCacheHeader(c, 3600)
+	internalUtils.SetNoCacheHeader(c)
 	return c.Render("views/play", fiber.Map{
 		"Title":         Title,
 		"player_url":    player_url,
@@ -1309,7 +1317,7 @@ func PlayerHandler(c *fiber.Ctx) error {
 	id := c.Params("id")
 	quality := c.Query("q")
 	play_url := utils.BuildHLSPlayURL(quality, id)
-	internalUtils.SetCacheHeader(c, 3600)
+	internalUtils.SetNoCacheHeader(c)
 	return c.Render("views/player_hls", fiber.Map{
 		"play_url": play_url,
 	})

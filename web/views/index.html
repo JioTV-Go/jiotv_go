@@ -8,37 +8,70 @@
     {{ template "styling" . }}
   </head>
 
-  <body class="flex flex-col min-h-screen">
-    {{ template "navbar" . }}
-    {{if .PremiumProviders}}
-    <div class="container mx-auto p-4">
-      <h2 class="text-2xl font-bold mb-2">Premium providers</h2>
-      <p class="text-sm text-gray-500 mb-3">Detected from your active Jio plans.</p>
-      <div class="flex flex-wrap gap-2">
-        {{range $provider := .PremiumProviders}}
-        {{if $provider.ProviderID}}
-        <a href="/premium/providers/{{$provider.ProviderID}}/watch" class="btn btn-outline btn-primary rounded-xl">
-          {{$provider.Name}}
-        </a>
-        {{else if $provider.URL}}
-        <a href="{{$provider.URL}}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-primary rounded-xl">
-          {{$provider.Name}}
-        </a>
-        {{else}}
-        <a href="/premium/providers/{{$provider.ID}}/watch" class="btn btn-outline btn-primary rounded-xl">
-          {{$provider.Name}}
-        </a>
+  <body>
+    <div class="tv-home">
+      {{ template "navbar" . }}
+
+      <!-- Hero: details of the focused channel, updated by tv_home.js -->
+      <section id="tv-hero" class="tv-hero" aria-live="polite">
+        <div id="tv-hero-art" class="tv-hero-art" aria-hidden="true"></div>
+        <img id="tv-hero-mark" class="tv-hero-mark" alt="" aria-hidden="true" hidden />
+        <div class="tv-hero-content">
+          <div class="tv-hero-head">
+            <img id="tv-hero-logo" class="tv-hero-logo" alt="" hidden />
+            <div class="min-w-0">
+              <p id="tv-hero-kicker" class="tv-kicker">Live TV</p>
+              <h1 id="tv-hero-title" class="tv-hero-title">{{ .Title }}</h1>
+            </div>
+          </div>
+          <p id="tv-hero-now" class="tv-hero-now">
+            <span class="tv-live-badge">LIVE</span>
+            <span id="tv-hero-show">Pick a channel to see what's on</span>
+            <span id="tv-hero-time" class="tv-hero-time"></span>
+          </p>
+          <div id="tv-hero-progress" class="tv-progress" hidden><span></span></div>
+          <p id="tv-hero-desc" class="tv-hero-desc"></p>
+          <div class="tv-hero-actions">
+            <a id="tv-hero-watch" class="tv-btn tv-btn-primary" href="#" hidden>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd" />
+              </svg>
+              <span>Watch live</span>
+            </a>
+            <a id="tv-hero-catchup" class="tv-btn" href="#" hidden>
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+              </svg>
+              <span>Catch-up</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <main id="tv-scroll" class="tv-scroll">
+        {{if .PremiumProviders}}
+        <section class="tv-row">
+          <h2 class="tv-row-title">Premium <span class="tv-row-count">From your Jio plan</span></h2>
+          <div class="tv-rail">
+            {{range $provider := .PremiumProviders}}
+            {{if $provider.ProviderID}}
+            <a href="/premium/providers/{{$provider.ProviderID}}/watch" class="tv-btn">{{$provider.Name}}</a>
+            {{else if $provider.URL}}
+            <a href="{{$provider.URL}}" target="_blank" rel="noopener noreferrer" class="tv-btn">{{$provider.Name}}</a>
+            {{else}}
+            <a href="/premium/providers/{{$provider.ID}}/watch" class="tv-btn">{{$provider.Name}}</a>
+            {{end}}
+            {{end}}
+          </div>
+        </section>
         {{end}}
-        {{end}}
-      </div>
+        {{ template "channel_list" . }}
+        {{ template "footer" . }}
+      </main>
     </div>
-    {{end}}
-    <div class="container mx-auto flex-grow">{{ template "channel_list" . }}</div>
     {{ template "login_dialog" . }}
-    <script src="/static/internal/utils.js"></script>
     <script src="/static/internal/index.js"></script>
     <script src="/static/internal/common.js"></script>
     <script src="/static/internal/remote.js"></script>
-    {{ template "footer" . }}
   </body>
 </html>

@@ -117,6 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSelectAll(".language-checkbox", "0");
   updateFavoriteButtonStates();
   displayFavoriteChannels();
+  syncFavoritesFromServer();
 });
 
 const onQualityChange = (elem) => {
@@ -208,23 +209,34 @@ function displayFavoriteChannels() {
   }
 
   const allChannelCards = document.querySelectorAll('a.card[data-channel-id]');
+  const tvHome = window.tvHome;
 
-  // Create DocumentFragments to batch DOM updates
+  // Non-favourites go back to their category row on the TV home screen
+  // (tv_home.js), or to the plain grid when rows are not available.
+  const homeFor = (card) =>
+    (tvHome && typeof tvHome.railFor === "function" && tvHome.railFor(card)) || originalChannelsGrid;
+
+  // Batch DOM updates: one DocumentFragment per destination container.
   const favoriteFragment = document.createDocumentFragment();
-  const originalFragment = document.createDocumentFragment();
+  const fragments = new Map();
 
   allChannelCards.forEach(card => {
     const cardChannelId = card.dataset.channelId;
     if (favoriteIds.includes(cardChannelId)) {
       favoriteFragment.appendChild(card);
-    } else {
-      originalFragment.appendChild(card);
+      return;
     }
+    const home = homeFor(card);
+    if (card.parentElement === home) return; // already in place, keep its order
+    if (!fragments.has(home)) fragments.set(home, document.createDocumentFragment());
+    fragments.get(home).appendChild(card);
   });
 
   // Append fragments to their respective containers
   favoriteChannelsContainer.appendChild(favoriteFragment);
-  originalChannelsGrid.appendChild(originalFragment);
+  fragments.forEach((fragment, home) => home.appendChild(fragment));
+
+  if (tvHome && typeof tvHome.refresh === "function") tvHome.refresh();
 }
 
 function toggleFavorite(channelId) {
@@ -241,6 +253,47 @@ function toggleFavorite(channelId) {
   
   saveFavoriteChannels(favoriteIds);
   displayFavoriteChannels(); // Refresh the channel lists
+  pushFavoritesToServer(favoriteIds);
+}
+
+// Favourites are also saved on the JioTV Go server (/favorites), so they
+// survive clearing browser data, private windows and different addresses,
+// and every browser or device using this server shares one list.
+// localStorage gives an instant first paint; the server copy wins once it
+// has been fetched.
+const FAVORITES_API = "/favorites";
+
+function pushFavoritesToServer(favoriteIds) {
+  if (typeof fetch !== "function") return Promise.resolve(false);
+  return fetch(FAVORITES_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ result: favoriteIds }),
+  })
+    .then((response) => response.ok)
+    .catch(() => false); // offline: the local copy still has the change
+}
+
+function syncFavoritesFromServer() {
+  if (typeof fetch !== "function") return Promise.resolve();
+  return fetch(FAVORITES_API, { headers: { Accept: "application/json" } })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.result)) return;
+      const local = getFavoriteChannels();
+      if (!data.saved) {
+        // First run since favourites moved to the server: upload the ones
+        // this browser kept locally.
+        if (local.length) return pushFavoritesToServer(local);
+        return;
+      }
+      const server = data.result.map(String);
+      if (server.join(",") === local.join(",")) return;
+      saveFavoriteChannels(server);
+      updateFavoriteButtonStates();
+      displayFavoriteChannels();
+    })
+    .catch(() => {}); // keep the local list if the server is unreachable
 }
 
 function updateFavoriteButtonStates() {

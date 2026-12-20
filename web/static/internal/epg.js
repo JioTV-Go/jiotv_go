@@ -111,7 +111,8 @@ function renderSimilarChannels(similarChannels) {
         return;
     }
 
-    // Create channel cards
+    // Create channel tiles (same look as the home screen rows). Built with DOM
+    // APIs so channel names from the API are never parsed as HTML.
     similarChannels.forEach(channel => {
         // Determine logo URL (handle both custom and regular channels)
         const logoURL = (channel.logoUrl && (channel.logoUrl.startsWith('http://') || channel.logoUrl.startsWith('https://')))
@@ -119,25 +120,35 @@ function renderSimilarChannels(similarChannels) {
             : `/jtvimage/${channel.logoUrl}`;
 
         const channelCard = createElement('a', {
-            href: `/play/${channel.channel_id}`,
-            className: 'card relative border border-primary bg-base-100 shadow-sm group',
+            href: `/play/${encodeURIComponent(channel.channel_id)}`,
+            className: 'card tv-card border border-primary group',
             'data-channel-id': channel.channel_id,
             'data-channel-name': channel.channel_name,
+            'data-catchup-available': channel.isCatchupAvailable ? 'true' : 'false',
             ...(channel.requiresSubscription ? { 'data-requires-subscription': 'true' } : {}),
-            tabindex: '0'
-        }, '', `
-            <div class="flex flex-col items-center p-3">
-                <img
-                    src="${logoURL}"
-                    loading="lazy"
-                    alt="${channel.channel_name}"
-                    class="h-12 w-12 rounded-xl logo-tile ring-1 ring-base-300/60"
-                    onerror="this.style.display='none'"
-                />
-                <span class="text-sm font-semibold mt-2 text-center leading-snug line-clamp-2">${channel.channel_name}</span>
-            </div>
-        `);
+            tabindex: '0',
+            role: 'listitem'
+        });
 
+        const tile = createElement('div', { className: 'tv-tile' });
+        const logo = createElement('img', {
+            src: logoURL,
+            loading: 'lazy',
+            alt: '',
+            className: 'tv-logo'
+        });
+        logo.addEventListener('error', () => { logo.style.display = 'none'; });
+        tile.appendChild(logo);
+
+        if (channel.isHD) {
+            const badges = createElement('span', { className: 'tv-badges' });
+            badges.appendChild(createElement('span', { className: 'tv-badge' }, 'HD'));
+            tile.appendChild(badges);
+        }
+
+        const name = createElement('span', { className: 'tv-card-name font-semibold' }, channel.channel_name);
+
+        channelCard.append(tile, name);
         similarChannelsContainer.appendChild(channelCard);
     });
 

@@ -3,18 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ .Title }}</title>
+    <title>{{ .ShowName }} · Catch-up · {{ .Title }}</title>
     {{ template "styling" . }}
   </head>
 
   <body>
     {{ template "navbar" . }}
-    <div class="p-1 sm:p-2 md:p-4 lg:p-8">
-      <div class="lg:grid lg:grid-cols-12 lg:gap-8 lg:mx-8 xl:mx-52">
-        <div class="lg:col-span-8">
+    <div class="tv-watch">
+      <!-- Desktop: player left, programme panel right. Mobile: stacked -->
+      <div class="tv-watch-grid">
+        <div>
           <div
             id="player"
-            class="relative overflow-hidden w-full rounded-2xl bg-black ring-1 ring-base-300/40 shadow-2xl"
+            class="tv-player relative overflow-hidden w-full bg-black"
             style="aspect-ratio: 16/9; min-height: 200px"
           >
             <iframe
@@ -29,128 +30,43 @@
               allow="autoplay"
             ></iframe>
           </div>
-          <div class="mt-2 flex justify-center gap-2">
-            <a href="/catchup/{{ .ChannelID }}" class="btn btn-ghost border border-base-300 hover:border-primary">
-              Back to Catchup
-            </a>
-            <button
-              id="aspect-43-toggle"
-              class="btn btn-ghost border border-base-300 hover:border-primary"
-              onclick="toggleAspectRatio()"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                class="size-6"
-              >
-                <path
-                  fill-rule="evenodd"
-                  d="M12 2.25a.75.75 0 0 1 .75.75v16.19l6.22-6.22a.75.75 0 1 1 1.06 1.06l-7.5 7.5a.75.75 0 0 1-1.06 0l-7.5-7.5a.75.75 0 1 1 1.06-1.06l6.22 6.22V3a.75.75 0 0 1 .75-.75Z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </button>
-          </div>
         </div>
 
-        <div class="lg:col-span-4 mt-4 lg:mt-0">
-          <div id="epg_parent" class="">
-            <h2 class="section-title mb-3 text-center lg:text-left">
-              Now Playing
-            </h2>
+        <div>
+          <div id="epg_parent">
             <div id="epg" class="w-full">
-              <div class="card w-full bg-base-100 border border-base-300/50 shadow-lg">
-                <figure>
-                  <img
-                    id="episodePoster"
-                    src="{{ .EpisodePoster }}"
-                    alt="Episode Poster"
-                    class="w-full max-h-64 object-cover"
-                    onerror="const attempts = parseInt(this.dataset.onerrorAttempts || '0', 10); if (attempts < 3) { this.dataset.onerrorAttempts = attempts + 1; this.src = 'https://jiotvimages.cdn.jio.com/dare_images/images/{{.ChannelID}}.png'; } else { this.style.display = 'none'; }"
-                  />
-                </figure>
-                <div class="card-body p-4">
-                  <h2 id="showname" class="card-title text-base">
-                    {{ .ShowName }}
-                  </h2>
+              <div class="tv-panel">
+                <div class="tv-panel-art">
+                  {{ if .EpisodePoster }}
+                  <img id="episodePoster" src="/jtvposter/{{ .EpisodePoster }}" alt="" onerror="this.remove()" />
+                  {{ end }}
+                </div>
+                <div class="flex flex-col gap-3 px-5 pb-5 -mt-6 relative">
+                  <p class="tv-kicker">Catch-up</p>
+                  <h2 id="showname" class="text-xl font-extrabold tracking-tight leading-tight">{{ .ShowName }}</h2>
                   <div class="flex flex-row gap-2 items-center justify-between">
-                    <div class="badge badge-info badge-outline">Catchup</div>
-                    <div class="text-sm">
-                      <span>{{ .ShowTime }}</span>
-                    </div>
+                    <span class="tv-replay-badge">REPLAY</span>
+                    {{ if .ShowTime }}<span class="text-sm text-base-content/70">Aired {{ .ShowTime }}</span>{{ end }}
                   </div>
                   <div>
-                    <p id="description" class="text-sm leading-5 line-clamp-3">{{ .Description }}</p>
+                    <p id="description" class="text-sm leading-relaxed text-base-content/75 line-clamp-3">{{ .Description }}</p>
                     <button id="description-toggle" type="button" class="btn btn-link btn-sm h-auto min-h-0 px-0 hidden" aria-expanded="false" hidden>Read more</button>
                   </div>
-                  <div id="keywords" class="flex flex-wrap gap-1.5 max-h-14 overflow-y-auto pr-1" aria-label="Program tags">
-                    <div class="hidden badge badge-outline"></div>
-                  </div>
+                  <a href="/catchup/{{ .ChannelID }}" class="tv-btn self-start">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    <span>More from this channel</span>
+                  </a>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      <div
-        id="similar_channels_parent"
-        class="mt-6 lg:mx-8 xl:mx-52"
-        style="display: none"
-      >
-        <h2 class="section-title mb-3 text-center lg:text-left">
-          Similar Channels
-        </h2>
-        <div
-          id="similar_channels"
-          class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4"
-        ></div>
-      </div>
     </div>
-    <script>
-      const channelId = {{ printf "%q" .ChannelID }};
-      let current43Mode = false;
-
-      const DOWN_ARROW_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v16.19l6.22-6.22a.75.75 0 1 1 1.06 1.06l-7.5 7.5a.75.75 0 0 1-1.06 0l-7.5-7.5a.75.75 0 1 1 1.06-1.06l6.22 6.22V3a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd" /></svg>';
-      const UP_ARROW_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6"><path fill-rule="evenodd" d="M11.47 2.47a.75.75 0 0 1 1.06 0l7.5 7.5a.75.75 0 1 1-1.06 1.06l-6.22-6.22V21a.75.75 0 0 1-1.5 0V4.81l-6.22 6.22a.75.75 0 1 1-1.06-1.06l7.5-7.5Z" clip-rule="evenodd" /></svg>';
-
-      function updateAspectRatioUI(is43Mode) {
-        const playerContainer = document.getElementById("player");
-        const button = document.getElementById("aspect-43-toggle");
-        if (is43Mode) {
-          playerContainer.style.aspectRatio = "4/3";
-          button.classList.add("btn-active");
-          button.innerHTML = UP_ARROW_SVG;
-        } else {
-          playerContainer.style.aspectRatio = "16/9";
-          button.classList.remove("btn-active");
-          button.innerHTML = DOWN_ARROW_SVG;
-        }
-      }
-
-      function toggleAspectRatio() {
-        if (current43Mode) {
-          current43Mode = false;
-          localStorage.removeItem("aspectRatio_" + channelId);
-        } else {
-          current43Mode = true;
-          localStorage.setItem("aspectRatio_" + channelId, "4/3");
-        }
-        updateAspectRatioUI(current43Mode);
-      }
-
-      document.addEventListener("DOMContentLoaded", function () {
-        const saved43Mode =
-          localStorage.getItem("aspectRatio_" + channelId) === "4/3";
-        if (saved43Mode) {
-          current43Mode = true;
-        }
-        updateAspectRatioUI(current43Mode);
-      });
-    </script>
-    <script src="/static/internal/now_playing.js"></script>
     <script src="/static/internal/utils.js"></script>
+    <script src="/static/internal/now_playing.js"></script>
     <script src="/static/internal/common.js"></script>
     <script src="/static/internal/remote.js"></script>
     {{ template "footer" . }}

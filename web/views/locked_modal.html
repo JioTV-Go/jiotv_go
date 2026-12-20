@@ -1,0 +1,24 @@
+{{ define "locked_modal" }}
+<!-- Shown by utils.js (initSubscriptionWarnings) before opening a channel that
+     may need a separate subscription. Shared by the home and watch pages. -->
+<div id="locked_channel_modal" class="modal modal-bottom sm:modal-middle" role="dialog" aria-modal="true" aria-labelledby="locked-channel-title" aria-describedby="locked-channel-message">
+  <div class="modal-box tv-dialog-box is-narrow pb-[calc(1.75rem+env(safe-area-inset-bottom))] text-center">
+    <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-warning/15 text-warning">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-6" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+      </svg>
+    </span>
+    <h2 id="locked-channel-title" class="mt-3 text-xl font-bold tracking-tight">Subscription may be required</h2>
+    <p id="locked-channel-message" class="py-3 text-sm text-base-content/65"></p>
+    <label class="flex items-center justify-center gap-2 text-sm text-base-content/75">
+      <input id="locked-channel-suppress" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
+      <span>Don’t warn me again for this channel</span>
+    </label>
+    <div class="modal-action grid grid-cols-2 gap-3">
+      <button id="locked-channel-cancel" type="button" class="tv-btn is-block">Cancel</button>
+      <button id="locked-channel-continue" type="button" class="tv-btn tv-btn-primary is-block">Try anyway</button>
+    </div>
+  </div>
+  <button id="locked-channel-backdrop" type="button" class="modal-backdrop" aria-label="Close subscription notice"></button>
+</div>
+{{ end }}
