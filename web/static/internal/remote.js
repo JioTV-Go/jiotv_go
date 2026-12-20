@@ -24,8 +24,11 @@
   };
 
   function isVisible(el) {
+    // Closed dialogs keep their content laid out (daisyUI modals hide with
+    // visibility/opacity, not display), and their controls cannot take focus.
+    if (el.closest("dialog:not([open])")) return false;
     if (typeof el.checkVisibility === "function") {
-      return el.checkVisibility();
+      return el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
     }
     const r = el.getBoundingClientRect();
     return r.width > 0 || r.height > 0;
