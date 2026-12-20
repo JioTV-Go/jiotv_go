@@ -93,6 +93,22 @@
     return best;
   }
 
+  // While navigating with keys, mark <html> with .tv-keys so pages can ignore
+  // hover from a pointer that merely rests over the content (scrolling moves
+  // elements under it and the browser re-fires hover). The pointer counts
+  // again only once it actually moves.
+  const root = document.documentElement;
+  let lastPointer = null;
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      const moved = !lastPointer || lastPointer.x !== e.clientX || lastPointer.y !== e.clientY;
+      lastPointer = { x: e.clientX, y: e.clientY };
+      if (moved) root.classList.remove("tv-keys");
+    },
+    { passive: true }
+  );
+
   function focusElement(el) {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
@@ -148,6 +164,7 @@
     }
     if (next) {
       e.preventDefault();
+      root.classList.add("tv-keys");
       focusElement(next);
     }
   });

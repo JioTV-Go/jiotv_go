@@ -117,6 +117,9 @@
 
     const noResults = document.getElementById("tv-no-results");
     if (noResults) noResults.hidden = !(total > 0 && totalShown === 0);
+
+    // The fallback grid only matters if some card could not go into a row.
+    grid.hidden = !grid.querySelector(CARD_SELECTOR);
   }
 
   // --- Hero ----------------------------------------------------------------
@@ -136,6 +139,10 @@
     catchup: $("tv-hero-catchup"),
   };
   const hasHero = Boolean(hero.title && hero.show);
+
+  // Matches the fixed bar + hero layout in input.css.
+  const tvLayout = window.matchMedia("(min-width: 900px) and (min-height: 540px)");
+  const home = document.querySelector(".tv-home");
 
   const EPG_TTL_MS = 5 * 60 * 1000;
   const epgCache = new Map(); // channel id -> { at, promise }
@@ -277,17 +284,32 @@
       scheduleHero(card, 160);
       // Remote/keyboard focus: bring the whole row (title included) into
       // view, not just the tile. Mouse clicks are left where they are.
-      // Deferred so it runs after remote.js scrolls the tile itself; the row is
-      // not an ancestor of the rail, so the rail's sideways scroll continues.
+      // In the TV layout the focused row is pinned to the top of the rows
+      // area, as on Google TV, so rows never rest half under the hero. On
+      // smaller screens the page scrolls normally and the row is only kept in
+      // view. Deferred so it runs after remote.js scrolls the tile itself;
+      // the row is not an ancestor of the rail, so the rail's sideways scroll
+      // continues.
       if (card.matches(":focus-visible")) {
         const row = card.closest(".tv-row");
-        if (row) requestAnimationFrame(() => row.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        const block = tvLayout.matches ? "start" : "nearest";
+        if (row) requestAnimationFrame(() => row.scrollIntoView({ block, behavior: "smooth" }));
       }
     });
-    document.addEventListener("mouseover", (event) => {
-      const card = event.target.closest && event.target.closest(CARD_SELECTOR);
-      if (card) scheduleHero(card, 260);
-    });
+    // mousemove rather than mouseover: hover is ignored while the remote or
+    // keyboard is driving (html.tv-keys, see remote.js), and the mouseover
+    // for a tile fires before the first real move clears that flag.
+    document.addEventListener(
+      "mousemove",
+      (event) => {
+        if (document.documentElement.classList.contains("tv-keys")) return;
+        const card = event.target.closest && event.target.closest(CARD_SELECTOR);
+        // Rescheduling on every move also cancels a pending switch when the
+        // pointer returns to the tile already shown (setHero ignores it).
+        if (card) scheduleHero(card, 260);
+      },
+      { passive: true }
+    );
 
     // "Watch" acts exactly like selecting the card, so the card's current
     // href (catch-up mode, quality) and the subscription warning still apply.
@@ -315,6 +337,11 @@
     setTimeout(() => {
       refresh();
       setHero(firstVisibleCard());
+      // Rows are in place: start at the top and only now turn on row
+      // snapping (see .tv-snap in input.css).
+      const scroller = document.getElementById("tv-scroll");
+      if (scroller) scroller.scrollTop = 0;
+      home?.classList.add("tv-snap");
     }, 0);
   });
 })();

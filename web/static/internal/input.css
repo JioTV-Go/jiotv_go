@@ -206,8 +206,17 @@ a.card[data-channel-id]:focus-visible {
 
 :root {
   --tv-gutter: clamp(1rem, 3.5vw, 3.25rem);
+  /* Space a rail keeps past the gutter so the focused tile's scale-up and
+     ring are not clipped; it is faded out so rows still line up with the
+     gutter on both sides. */
+  --tv-focus-room: 0.75rem;
   --tv-card-w: 13.25rem;
   --tv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Footers share the page gutter so they line up with everything above. */
+footer.footer {
+  padding-inline: var(--tv-gutter);
 }
 
 /* --- Top bar -------------------------------------------------------------- */
@@ -344,6 +353,8 @@ select.tv-pill {
 /* --- Home layout ---------------------------------------------------------- */
 
 .tv-home {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -353,9 +364,16 @@ select.tv-pill {
   flex-direction: column;
   flex: 1 1 auto;
 }
+/* The home screen keeps its top bar on a plain background: drop the page's
+   top glow behind it. */
+body:has(.tv-home) {
+  background-image: none;
+}
 
-/* On TV- and desktop-sized screens the bar and hero stay put while the rows
-   scroll underneath, like the Google TV home screen. */
+/* On TV- and desktop-sized screens the bar and hero stay put and the rows
+   scroll below them, like the Google TV home screen. The rows snap, so the
+   area never comes to rest on a half-cut row, and remote/keyboard focus pins
+   the focused row to the top of the area (tv_home.js). */
 @media (min-width: 900px) and (min-height: 540px) {
   .tv-home {
     height: 100dvh;
@@ -364,18 +382,45 @@ select.tv-pill {
   .tv-home .tv-scroll {
     overflow-y: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: 1rem;
+    /* No visible scrollbar, as on a TV: it would take width from the rows
+       only and shift their right edge away from the hero's. */
+    scrollbar-width: none;
+  }
+  .tv-home .tv-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  /* Snapping is switched on by tv_home.js (.tv-snap) only once the rows are
+     built: while the page is still parsing, the footer is the only snap
+     target and a mandatory snap would jump the area to the bottom. */
+  .tv-home.tv-snap .tv-scroll {
+    scroll-snap-type: y mandatory;
+  }
+  .tv-home .tv-row {
+    scroll-snap-align: start;
+  }
+  .tv-home .tv-scroll > footer {
+    scroll-snap-align: end;
+  }
+  /* Nothing scrolls under the bar here, so it needs no tinted strip. */
+  .tv-home .tv-topbar {
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
 /* --- Hero banner ---------------------------------------------------------- */
 
+/* A contained, rounded banner below a plain top bar. No drop shadow: a
+   shadow smudged over the rows and drew a line at the banner's edge. A
+   hairline ring (::before) defines the edge instead, and the rows below
+   snap so none of them rests half-cut against it. */
 .tv-hero {
   position: relative;
   flex: none;
-  height: clamp(15rem, 41vh, 26rem);
-  margin: 0.25rem var(--tv-gutter) 0;
-  border-radius: 1.6rem;
+  height: clamp(15rem, 40vh, 25rem);
+  margin: 0.25rem var(--tv-gutter) 0.5rem;
+  border-radius: 1.75rem;
   overflow: hidden;
   isolation: isolate;
   background-color: var(--color-base-100);
@@ -389,23 +434,46 @@ select.tv-pill {
       color-mix(in oklab, var(--color-secondary) 18%, transparent),
       transparent 70%
     );
-  box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.7);
+}
+.tv-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-base-content) 9%, transparent);
 }
 .tv-hero-art {
   position: absolute;
   inset: 0 0 0 32%;
   z-index: 0;
   background-size: cover;
-  background-position: center 25%;
+  background-position: center 22%;
   opacity: 0;
-  transform: scale(1.03);
-  transition: opacity 0.5s ease, transform 1.2s var(--tv-ease);
+  transform: scale(1.04);
+  transition: opacity 0.6s ease, transform 1.4s var(--tv-ease);
 }
 .tv-hero-art.is-loaded {
   opacity: 1;
   transform: scale(1);
 }
-/* Large faded logo when the show has no artwork */
+/* Fade the artwork into the banner surface behind the text */
+.tv-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: linear-gradient(
+      90deg,
+      var(--color-base-100) 28%,
+      color-mix(in oklab, var(--color-base-100) 72%, transparent) 46%,
+      transparent 78%
+    ),
+    linear-gradient(0deg, color-mix(in oklab, var(--color-base-100) 80%, transparent) 0%, transparent 40%);
+}
+/* Large logo when the show has no artwork */
 .tv-hero-mark {
   position: absolute;
   right: 6%;
@@ -424,20 +492,6 @@ select.tv-pill {
 .tv-hero-mark[hidden] {
   display: block;
   opacity: 0;
-}
-.tv-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image: linear-gradient(
-      90deg,
-      var(--color-base-100) 28%,
-      color-mix(in oklab, var(--color-base-100) 72%, transparent) 46%,
-      transparent 78%
-    ),
-    linear-gradient(0deg, color-mix(in oklab, var(--color-base-100) 85%, transparent) 0%, transparent 42%);
 }
 .tv-hero-content {
   position: relative;
@@ -613,20 +667,76 @@ select.tv-pill {
   gap: 1.1rem;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.85rem var(--tv-gutter) 1rem;
-  scroll-padding-inline: var(--tv-gutter);
+  /* The rail's visible area ends at the gutter on both sides (plus the faded
+     focus room), instead of running under the right edge of the screen. */
+  margin-inline: calc(var(--tv-gutter) - var(--tv-focus-room));
+  padding: 0.85rem var(--tv-focus-room) 1rem;
+  scroll-padding-inline: var(--tv-focus-room);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--tv-focus-room),
+    #000 calc(100% - var(--tv-focus-room)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--tv-focus-room),
+    #000 calc(100% - var(--tv-focus-room)),
+    transparent 100%
+  );
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  /* No scrollbar (it reserved space under every row and flashed in on
+     hover); remotes use the D-pad and mice get the arrows below. */
+  scrollbar-width: none;
 }
-.tv-rail:hover {
-  scrollbar-color: var(--color-base-300) transparent;
+.tv-rail::-webkit-scrollbar {
+  display: none;
 }
-.tv-rail::-webkit-scrollbar-thumb {
-  background: transparent;
+
+/* Previous/next arrows for mouse users (added by tv_rail.js). Shown only
+   while a pointer hovers the row, and never focusable, so remote and
+   keyboard navigation are unaffected. */
+.tv-rail-wrap {
+  position: relative;
 }
-.tv-rail:hover::-webkit-scrollbar-thumb {
-  background: var(--color-base-300);
+.tv-rail-arrow {
+  position: absolute;
+  top: calc(0.85rem + var(--tv-card-w) * 9 / 32);
+  z-index: 6;
+  display: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  translate: 0 -50%;
+  background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
+  color: var(--color-base-content);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 12%, transparent),
+    0 10px 24px -10px rgb(0 0 0 / 0.6);
+  cursor: pointer;
+  transition: transform 0.2s var(--tv-ease), background-color 0.2s ease;
+}
+.tv-rail-arrow svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.tv-rail-arrow:hover {
+  transform: scale(1.1);
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.tv-rail-arrow-prev {
+  left: calc(var(--tv-gutter) - 1.375rem);
+}
+.tv-rail-arrow-next {
+  right: calc(var(--tv-gutter) - 1.375rem);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:not(.tv-keys) .tv-rail-wrap:hover .tv-rail-arrow {
+    display: grid;
+  }
 }
 
 /* Fallback grid (shown only if the row builder could not run) */
@@ -689,7 +799,9 @@ a.card.tv-card:focus-visible {
   background-image: linear-gradient(150deg, #323949 0%, #161a23 100%);
   background-color: #1b1f2a;
 }
-.tv-card:hover .tv-tile,
+/* html.tv-keys is set by remote.js while navigating with keys/remote, so a
+   pointer resting over the rows does not light up a second tile. */
+html:not(.tv-keys) .tv-card:hover .tv-tile,
 .tv-card:focus-visible .tv-tile,
 .tv-card:focus-within .tv-tile {
   filter: none;
@@ -706,7 +818,7 @@ a.card.tv-card:focus-visible {
   text-overflow: ellipsis;
   transition: color 0.2s ease, transform 0.24s var(--tv-ease);
 }
-.tv-card:hover .tv-card-name,
+html:not(.tv-keys) .tv-card:hover .tv-card-name,
 .tv-card:focus-visible .tv-card-name,
 .tv-card:focus-within .tv-card-name {
   color: var(--color-base-content);
@@ -757,7 +869,7 @@ a.card.tv-card:focus-visible {
   width: 1.1rem;
   height: 1.1rem;
 }
-.tv-card:hover .favorite-btn,
+html:not(.tv-keys) .tv-card:hover .favorite-btn,
 .tv-card:focus-within .favorite-btn,
 .tv-card .favorite-btn.favorited {
   opacity: 1;
@@ -908,9 +1020,10 @@ a.card.tv-card:focus-visible {
   .tv-hero-content {
     max-width: none;
   }
+  /* Text spans the full width here, so the artwork becomes a soft wash
+     behind it. */
   .tv-hero-art {
     inset: 0;
-    opacity: 0.45;
   }
   .tv-hero-art.is-loaded {
     opacity: 0.45;
