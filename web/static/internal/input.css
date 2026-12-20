@@ -12,10 +12,11 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-base-100: oklch(0.21 0.045 257);
-  --color-base-200: oklch(0.165 0.038 257);
-  --color-base-300: oklch(0.27 0.05 257);
-  --color-base-content: oklch(0.93 0.012 250);
+  /* Charcoal TV palette: near-black canvas, slightly lifted surfaces. */
+  --color-base-100: oklch(0.205 0.016 262);
+  --color-base-200: oklch(0.145 0.012 262);
+  --color-base-300: oklch(0.285 0.02 262);
+  --color-base-content: oklch(0.95 0.008 250);
   --color-primary: oklch(0.62 0.165 254);
   --color-primary-content: oklch(0.98 0.01 254);
   --color-secondary: oklch(0.75 0.13 225);
@@ -34,6 +35,9 @@
   /* Channel logos are usually dark artwork on transparent PNGs,
      so give them a light tile in dark mode. */
   --logo-tile: #ffffff;
+  /* TV focus ring: white, like Android TV / Google TV. */
+  --tv-focus: #ffffff;
+  --tv-dim: brightness(0.74) saturate(0.85);
 }
 
 [data-theme="light"] {
@@ -58,6 +62,8 @@
   --radius-field: 0.875rem;
   --radius-selector: 1rem;
   --logo-tile: var(--color-base-200);
+  --tv-focus: var(--color-primary);
+  --tv-dim: none;
 }
 
 /* --- Base polish ---------------------------------------------------------- */
@@ -189,6 +195,738 @@ a.card[data-channel-id]:focus-visible {
    card's inline style.display. */
 .hide-locked-channels .card[data-requires-subscription="true"] {
   display: none !important;
+}
+
+/* ===========================================================================
+   TV interface (Android TV / Google TV inspired)
+   Top bar + hero banner for the focused channel + horizontal rows of tiles.
+   Unfocused tiles are dimmed; the focused one lifts, brightens and gets a
+   white ring so it reads from across a room on a remote.
+=========================================================================== */
+
+:root {
+  --tv-gutter: clamp(1rem, 3.5vw, 3.25rem);
+  --tv-card-w: 13.25rem;
+  --tv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* --- Top bar -------------------------------------------------------------- */
+
+.tv-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 0.85rem var(--tv-gutter);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--color-base-200) 94%, transparent),
+    color-mix(in oklab, var(--color-base-200) 70%, transparent)
+  );
+}
+
+.tv-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  border-radius: 999px;
+  padding-right: 0.5rem;
+}
+.tv-brand-chip {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.8rem;
+  box-shadow: 0 6px 18px -8px color-mix(in oklab, var(--color-primary) 80%, transparent);
+}
+.tv-brand-name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.tv-topbar-center {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+.tv-topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-left: auto;
+}
+
+.tv-search {
+  position: relative;
+  flex: 1 1 auto;
+  max-width: 26rem;
+}
+.tv-search svg {
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  width: 1.15rem;
+  height: 1.15rem;
+  transform: translateY(-50%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.tv-search input {
+  width: 100%;
+  height: 2.6rem;
+  padding: 0 1rem 0 2.6rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  font-size: 0.95rem;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.tv-search input:focus {
+  outline: none;
+  border-color: var(--tv-focus);
+  background-color: color-mix(in oklab, var(--color-base-content) 13%, transparent);
+}
+
+/* Pill buttons and selects used in the bar, hero and dialogs */
+.tv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.6rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--tv-ease);
+}
+.tv-pill:hover {
+  background-color: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+}
+.tv-pill:focus-visible {
+  outline: none;
+  background-color: var(--color-base-content);
+  color: var(--color-base-100);
+  transform: scale(1.05);
+}
+.tv-pill svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+select.tv-pill {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 1.05rem) 52%, calc(100% - 0.75rem) 52%;
+  background-size: 0.3rem 0.3rem, 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+}
+
+.tv-clock {
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: color-mix(in oklab, var(--color-base-content) 88%, transparent);
+}
+
+/* --- Home layout ---------------------------------------------------------- */
+
+.tv-home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.tv-scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+/* On TV- and desktop-sized screens the bar and hero stay put while the rows
+   scroll underneath, like the Google TV home screen. */
+@media (min-width: 900px) and (min-height: 540px) {
+  .tv-home {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .tv-home .tv-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 1rem;
+  }
+}
+
+/* --- Hero banner ---------------------------------------------------------- */
+
+.tv-hero {
+  position: relative;
+  flex: none;
+  height: clamp(15rem, 41vh, 26rem);
+  margin: 0.25rem var(--tv-gutter) 0;
+  border-radius: 1.6rem;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--color-base-100);
+  background-image: radial-gradient(
+      40rem 22rem at 85% 30%,
+      color-mix(in oklab, var(--color-primary) 30%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30rem 18rem at 60% 110%,
+      color-mix(in oklab, var(--color-secondary) 18%, transparent),
+      transparent 70%
+    );
+  box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.7);
+}
+.tv-hero-art {
+  position: absolute;
+  inset: 0 0 0 32%;
+  z-index: 0;
+  background-size: cover;
+  background-position: center 25%;
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 0.5s ease, transform 1.2s var(--tv-ease);
+}
+.tv-hero-art.is-loaded {
+  opacity: 1;
+  transform: scale(1);
+}
+/* Large faded logo when the show has no artwork */
+.tv-hero-mark {
+  position: absolute;
+  right: 6%;
+  top: 50%;
+  z-index: 0;
+  width: clamp(7rem, 16vw, 13rem);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  border-radius: 2rem;
+  background: var(--logo-tile);
+  padding: 1.25rem;
+  object-fit: contain;
+  box-shadow: 0 30px 60px -25px rgb(0 0 0 / 0.75);
+  transition: opacity 0.4s ease;
+}
+.tv-hero-mark[hidden] {
+  display: block;
+  opacity: 0;
+}
+.tv-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: linear-gradient(
+      90deg,
+      var(--color-base-100) 28%,
+      color-mix(in oklab, var(--color-base-100) 72%, transparent) 46%,
+      transparent 78%
+    ),
+    linear-gradient(0deg, color-mix(in oklab, var(--color-base-100) 85%, transparent) 0%, transparent 42%);
+}
+.tv-hero-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  height: 100%;
+  max-width: min(44rem, 64%);
+  padding: clamp(1.25rem, 3vw, 2.6rem);
+}
+.tv-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.tv-hero-logo {
+  width: 3.6rem;
+  height: 3.6rem;
+  flex: none;
+  border-radius: 0.95rem;
+  padding: 0.35rem;
+  background: var(--logo-tile);
+  object-fit: contain;
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.7);
+}
+.tv-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+}
+.tv-hero-title {
+  font-size: clamp(1.55rem, 3.1vw, 2.7rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-hero-now {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+  min-height: 1.5rem;
+}
+.tv-hero-now .tv-hero-time {
+  font-weight: 500;
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+.tv-hero-desc {
+  max-width: 38rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.7em;
+}
+.tv-progress {
+  width: min(20rem, 100%);
+  height: 0.28rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+}
+.tv-progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--color-base-content);
+  transition: width 0.4s ease;
+}
+.tv-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 0.4rem;
+}
+
+.tv-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 0.4rem;
+  background: color-mix(in oklab, var(--color-error) 85%, black);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.tv-live-badge::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: #fff;
+  animation: tv-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tv-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* Primary TV action: solid white pill (inverts on the light theme) */
+.tv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  transition: transform 0.2s var(--tv-ease), background-color 0.2s ease, color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.tv-btn svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.tv-btn-primary {
+  background-color: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.tv-btn:hover,
+.tv-btn:focus-visible {
+  outline: none;
+  transform: scale(1.06);
+  background-color: var(--color-base-content);
+  color: var(--color-base-100);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tv-focus) 35%, transparent),
+    0 12px 30px -12px rgb(0 0 0 / 0.7);
+}
+.tv-btn[hidden] {
+  display: none;
+}
+
+/* --- Rows and rails ------------------------------------------------------- */
+
+.tv-row {
+  padding-top: 0.9rem;
+}
+.tv-row-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0 var(--tv-gutter);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.tv-row-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+.tv-rail {
+  display: flex;
+  gap: 1.1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.85rem var(--tv-gutter) 1rem;
+  scroll-padding-inline: var(--tv-gutter);
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.tv-rail:hover {
+  scrollbar-color: var(--color-base-300) transparent;
+}
+.tv-rail::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+.tv-rail:hover::-webkit-scrollbar-thumb {
+  background: var(--color-base-300);
+}
+
+/* Fallback grid (shown only if the row builder could not run) */
+.tv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tv-card-w), 1fr));
+  gap: 1.1rem;
+  padding: 1rem var(--tv-gutter);
+}
+.tv-grid:empty {
+  display: none;
+}
+
+/* --- Channel tile ----------------------------------------------------------- */
+
+a.card.tv-card {
+  flex: none;
+  width: var(--tv-card-w);
+  gap: 0.55rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  scroll-snap-align: start;
+  outline: none;
+  transform: none;
+}
+.tv-grid a.card.tv-card {
+  width: auto;
+}
+a.card.tv-card:hover,
+a.card.tv-card:focus-visible {
+  transform: none;
+  box-shadow: none;
+}
+.tv-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  background-image: linear-gradient(150deg, #ffffff 0%, #e8ecf3 100%);
+  filter: var(--tv-dim);
+  box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.65);
+  transition: transform 0.24s var(--tv-ease), filter 0.24s ease, box-shadow 0.24s ease;
+}
+[data-theme="light"] .tv-tile {
+  box-shadow: 0 0 0 1px var(--color-base-300), 0 8px 20px -14px rgb(0 0 0 / 0.35);
+}
+.tv-logo {
+  max-width: 56%;
+  max-height: 66%;
+  object-fit: contain;
+}
+/* White logo artwork (detected by tv_home.js) gets a dark tile */
+.tv-tile.tv-tile-dark,
+.tv-hero-logo.is-dark,
+.tv-hero-mark.is-dark {
+  background-image: linear-gradient(150deg, #323949 0%, #161a23 100%);
+  background-color: #1b1f2a;
+}
+.tv-card:hover .tv-tile,
+.tv-card:focus-visible .tv-tile,
+.tv-card:focus-within .tv-tile {
+  filter: none;
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px var(--tv-focus), 0 20px 40px -14px rgb(0 0 0 / 0.85);
+}
+.tv-card-name {
+  padding: 0 0.15rem;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease, transform 0.24s var(--tv-ease);
+}
+.tv-card:hover .tv-card-name,
+.tv-card:focus-visible .tv-card-name,
+.tv-card:focus-within .tv-card-name {
+  color: var(--color-base-content);
+  transform: translateY(0.2rem);
+}
+
+.tv-badges {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  display: flex;
+  gap: 0.3rem;
+}
+.tv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.38rem;
+  border-radius: 0.35rem;
+  background: rgb(14 17 24 / 0.8);
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+}
+.tv-badge svg {
+  width: 0.62rem;
+  height: 0.62rem;
+}
+
+.tv-card .favorite-btn {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: rgb(14 17 24 / 0.75);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s var(--tv-ease);
+}
+.tv-card .favorite-btn svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.tv-card:hover .favorite-btn,
+.tv-card:focus-within .favorite-btn,
+.tv-card .favorite-btn.favorited {
+  opacity: 1;
+}
+.tv-card .favorite-btn.favorited {
+  color: var(--color-warning);
+}
+.tv-card .favorite-btn:focus-visible {
+  outline: 2px solid #fff;
+  transform: scale(1.1);
+}
+
+/* Catch-up mode (common.js swaps border-primary -> border-warning) */
+.tv-card.border-warning .tv-tile::after {
+  content: "CATCH-UP";
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.45rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  background: var(--color-warning);
+  color: oklch(0.22 0.04 80);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* --- Filters dialog ------------------------------------------------------- */
+
+.tv-dialog-box {
+  width: min(52rem, 94vw);
+  max-width: none;
+  padding: 1.75rem;
+  border-radius: 1.5rem;
+  background: var(--color-base-100);
+}
+.tv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.tv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem 0.45rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.tv-chip:has(:checked) {
+  border-color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 22%, transparent);
+}
+.tv-chip:has(:focus-visible) {
+  outline: 3px solid var(--tv-focus);
+  outline-offset: 2px;
+}
+.tv-chip input:focus-visible {
+  outline: none;
+}
+
+/* --- Watch page ----------------------------------------------------------- */
+
+.tv-watch {
+  padding: 0.5rem var(--tv-gutter) 1.5rem;
+}
+.tv-watch-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .tv-watch-grid {
+    grid-template-columns: minmax(0, 2.15fr) minmax(19rem, 1fr);
+    align-items: start;
+  }
+}
+.tv-player {
+  border-radius: 1.4rem;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 8%, transparent),
+    0 30px 70px -30px rgb(0 0 0 / 0.85);
+}
+.tv-panel {
+  border-radius: 1.4rem;
+  overflow: hidden;
+  background: var(--color-base-100);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+.tv-panel-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--color-base-300);
+}
+.tv-panel-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tv-panel-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--color-base-100), transparent 55%);
+}
+.tv-watch .tv-row {
+  margin: 0 calc(var(--tv-gutter) * -1);
+}
+
+/* --- Small screens ------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  :root {
+    --tv-card-w: 9.75rem;
+  }
+  .tv-topbar {
+    gap: 0.6rem;
+  }
+  .tv-topbar-center {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  .tv-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .tv-topbar-center .tv-pill {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .tv-topbar-end {
+    gap: 0.6rem;
+  }
+  #catchup-toggle-label {
+    font-size: 0.75rem;
+  }
+  .tv-clock {
+    display: none;
+  }
+  .tv-hero {
+    height: auto;
+    min-height: 15rem;
+  }
+  .tv-hero-content {
+    max-width: none;
+  }
+  .tv-hero-art {
+    inset: 0;
+    opacity: 0.45;
+  }
+  .tv-hero-art.is-loaded {
+    opacity: 0.45;
+  }
+  .tv-hero-mark {
+    display: none;
+  }
+  .tv-card-name {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .tv-brand-name {
+    display: none;
+  }
 }
 
 /* --- Accessibility -------------------------------------------------------- */

@@ -44,49 +44,67 @@
     outline-offset: 2px;
   }
 
-  /* On small screens, let navbar-end wrap below navbar-start */
+  .tv-topbar .tooltip::before,
+  .tv-topbar .tooltip::after {
+    max-width: 18rem;
+  }
+
   @media (max-width: 639px) {
-    .navbar {
-      overflow: clip;
-    }
-
-    .navbar-end {
-      margin-inline-start: 0 !important;
-      width: 100%;
-      justify-content: flex-end;
-      padding-top: 0.25rem;
-    }
-
-    .navbar .tooltip::before,
-    .navbar .tooltip::after {
+    .tv-topbar .tooltip::before,
+    .tv-topbar .tooltip::after {
       display: none;
     }
   }
 </style>
-<nav class="navbar glass-panel backdrop-blur-md sticky top-0 z-50 px-4 flex-wrap border-b border-base-300/50 shadow-sm" role="navigation" aria-label="Main navigation">
-  <div class="navbar-start">
-    <a href="/" class="flex items-center gap-2.5" aria-label="Go to home page">
-      <span class="brand-gradient flex items-center justify-center size-9 rounded-xl shadow-md">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="1.8"
-          stroke="white"
-          class="w-5 h-5"
-          aria-hidden="true"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125z"
-          />
-        </svg>
-      </span>
-      <span class="text-lg font-bold tracking-tight">{{ .Title }}</span>
-    </a>
+<header class="tv-topbar backdrop-blur-md" role="navigation" aria-label="Main navigation">
+  <a href="/" class="tv-brand" aria-label="Go to home page">
+    <span class="tv-brand-chip brand-gradient">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="1.8"
+        stroke="white"
+        class="w-5 h-5"
+        aria-hidden="true"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125z"
+        />
+      </svg>
+    </span>
+    <span class="tv-brand-name">{{ .Title }}</span>
+  </a>
+  {{ if .Categories }}
+  <div class="tv-topbar-center">
+    <label class="tv-search" for="portexe-search-input">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+      </svg>
+      <span class="sr-only">Search channels</span>
+      <input id="portexe-search-input" type="search" placeholder="Search channels" autocomplete="off" />
+    </label>
+    <button type="button" class="tv-pill" onclick="tv_filters.showModal()" aria-haspopup="dialog">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+      </svg>
+      <span>Filters</span>
+    </button>
+    <select
+      id="portexe-quality-select"
+      class="tv-pill"
+      onchange="onQualityChange(this)"
+      aria-label="Stream quality"
+    >
+      {{ range $key, $value := .Qualities }}
+      <option value="{{$key}}">{{$value}}</option>
+      {{ end }}
+    </select>
   </div>
-  <div class="navbar-end gap-1 sm:gap-4 flex-wrap justify-end">
+  {{ end }}
+  <div class="tv-topbar-end">
     {{ if .player_url }}
     <label class="flex items-center gap-2 cursor-pointer">
       <span id="player-mode-label" class="font-medium text-xs sm:text-sm text-base-content/70">auto</span>
@@ -138,9 +156,10 @@
         />
       </svg>
     </label>
+    <time id="tv-clock" class="tv-clock" aria-label="Current time"></time>
     {{ if .player_url }}
     <button
-      class="btn btn-outline btn-sm sm:btn-md flex flex-row items-center justify-center gap-1 sm:gap-2"
+      class="tv-pill"
       onclick="window.history.back()"
       aria-label="Go back to previous page"
     >
@@ -148,9 +167,8 @@
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"
-        stroke-width="1.5"
+        stroke-width="2"
         stroke="currentColor"
-        class="w-6 h-6"
         aria-hidden="true"
       >
         <path
@@ -161,11 +179,11 @@
       </svg>
       <span class="hidden sm:inline">Back</span>
     </button>
-    {{ else }} 
+    {{ else }}
       {{ if .IsNotLoggedIn }}
         <button
           onclick="login_modal.showModal()"
-          class="btn btn-primary btn-md"
+          class="tv-pill tv-btn-primary"
           aria-label="Open login dialog"
         >
           Login
@@ -173,13 +191,18 @@
       {{else}}
         <button
           onclick="window.location.href='/logout'"
-          class="btn btn-outline btn-error btn-md"
+          class="tv-pill"
           aria-label="Logout from account"
+          title="Logout"
         >
-          Logout
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+          </svg>
+          <span class="hidden md:inline">Logout</span>
         </button>
-      {{end}} 
+      {{end}}
     {{ end }}
   </div>
-</nav>
+</header>
+<script src="/static/internal/clock.js" defer></script>
 {{ end }}

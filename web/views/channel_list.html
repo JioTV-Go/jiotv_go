@@ -1,195 +1,166 @@
 {{define "channel_list"}}
-<div
-  id="portexe-search-root"
-    class="relative z-50 w-full p-3 grid grid-cols-1 gap-2 sm:grid-cols-5 items-center justify-between glass-panel backdrop-blur-md border border-base-300/50 rounded-2xl shadow-sm"
-  >
-    <input
-      id="portexe-search-input"
-      type="text"
-      placeholder="Search channels here"
-      class="input input-bordered input-md w-full col-span-3 sm:col-span-1 text-base"
-    />
-    <select
-      id="portexe-quality-select"
-      class="select select-bordered select-sm sm:select-md w-full sm:max-w-xs sm:w-auto text-base sm:text-sm"
-      onchange="onQualityChange(this)"
-    >
-      {{ range $key, $value := .Qualities }}
-      <option value="{{$key}}">{{$value}}</option>
+<dialog id="tv_filters" class="modal modal-bottom sm:modal-middle" aria-labelledby="tv-filters-title">
+  <div class="modal-box tv-dialog-box">
+    <h3 id="tv-filters-title" class="text-2xl font-bold tracking-tight">Filter channels</h3>
+    <p class="text-sm text-base-content/60 mt-1">Pick categories and languages, then apply.</p>
+
+    <h4 class="section-title mt-6 mb-3">Categories</h4>
+    <div class="tv-chips" id="portexe-category-dropdown">
+      {{ range $key, $value := .Categories }}
+      <label class="tv-chip">
+        <input type="checkbox" name="category" value="{{$key}}" class="checkbox checkbox-xs checkbox-primary category-checkbox" {{if eq $key 0}}checked{{end}} />
+        <span>{{$value}}</span>
+      </label>
       {{ end }}
-    </select>
-    <div class="dropdown dropdown-bottom w-full sm:w-auto" id="portexe-category-dropdown">
-      <div tabindex="0" role="button" class="btn btn-outline btn-sm sm:btn-md w-full justify-between text-base sm:text-sm font-normal">
-        <span>Categories</span>
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 ml-1 opacity-60"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
-      </div>
-      <div tabindex="0" class="dropdown-content card card-compact bg-base-100 z-50 w-64 p-2 shadow-md border border-base-300 max-h-60 overflow-y-auto">
-        <div class="card-body p-1 gap-1">
-          {{ range $key, $value := .Categories }}
-          <label class="label cursor-pointer justify-start gap-2.5 p-1 hover:bg-base-200 rounded-lg">
-            <input type="checkbox" name="category" value="{{$key}}" class="checkbox checkbox-sm checkbox-primary category-checkbox" {{if eq $key 0}}checked{{end}} />
-            <span class="label-text text-sm">{{$value}}</span>
-          </label>
-          {{ end }}
-        </div>
-      </div>
     </div>
-    <div class="dropdown dropdown-bottom w-full sm:w-auto" id="portexe-language-dropdown">
-      <div tabindex="0" role="button" class="btn btn-outline btn-sm sm:btn-md w-full justify-between text-base sm:text-sm font-normal">
-        <span>Languages</span>
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 ml-1 opacity-60"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
-      </div>
-      <div tabindex="0" class="dropdown-content card card-compact bg-base-100 z-50 w-64 p-2 shadow-md border border-base-300 max-h-60 overflow-y-auto">
-        <div class="card-body p-1 gap-1">
-          {{ range $key, $value := .Languages }}
-          <label class="label cursor-pointer justify-start gap-2.5 p-1 hover:bg-base-200 rounded-lg">
-            <input type="checkbox" name="language" value="{{$key}}" class="checkbox checkbox-sm checkbox-primary language-checkbox" {{if eq $key 0}}checked{{end}} />
-            <span class="label-text text-sm">{{$value}}</span>
-          </label>
-          {{ end }}
-        </div>
-      </div>
+
+    <h4 class="section-title mt-6 mb-3">Languages</h4>
+    <div class="tv-chips" id="portexe-language-dropdown">
+      {{ range $key, $value := .Languages }}
+      <label class="tv-chip">
+        <input type="checkbox" name="language" value="{{$key}}" class="checkbox checkbox-xs checkbox-primary language-checkbox" {{if eq $key 0}}checked{{end}} />
+        <span>{{$value}}</span>
+      </label>
+      {{ end }}
     </div>
-    <button
-      id="portexe-search-button"
-      class="btn btn-primary btn-sm sm:btn-md w-full sm:w-auto col-span-3 sm:col-span-1"
+
+    <label
+      for="hide-locked-toggle"
+      class="mt-6 flex cursor-pointer items-center gap-3 rounded-2xl bg-base-200 px-4 py-3 text-sm"
     >
-      Apply
-    </button>
+      <input
+        id="hide-locked-toggle"
+        type="checkbox"
+        class="toggle toggle-sm toggle-primary"
+        onchange="toggleLockedChannels(this.checked)"
+      />
+      <span class="font-semibold">Hide channels that need a separate subscription</span>
+      <span id="locked-channel-count" class="ml-auto text-xs text-base-content/50"></span>
+    </label>
+
+    <div class="modal-action">
+      <form method="dialog"><button class="tv-btn">Close</button></form>
+      <button id="portexe-search-button" type="button" class="tv-btn tv-btn-primary">Apply filters</button>
+    </div>
   </div>
-  <label
-    for="hide-locked-toggle"
-    class="flex cursor-pointer items-center gap-2.5 px-4 pt-3 text-sm text-base-content/70"
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<section id="favorite-channels-section" class="tv-row" style="display: none;">
+  <h2 class="tv-row-title">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-warning self-center" aria-hidden="true">
+      <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
+    </svg>
+    Favourites
+  </h2>
+  <div id="favorite-channels-container" class="tv-rail" role="list">
+    <!-- Favourite channels are moved here by channels.js -->
+  </div>
+</section>
+
+<!-- One row per category, built by tv_home.js from the cards below -->
+<div id="tv-rows"></div>
+
+<p id="tv-no-results" class="px-[var(--tv-gutter)] py-10 text-center text-base-content/60" hidden>
+  No channels match your search.
+</p>
+
+<div id="original-channels-grid" class="tv-grid">
+  {{range $channel := .Channels}}
+  <a
+    href="/play/{{$channel.ID}}"
+    class="card tv-card border border-primary group"
+    data-channel-id="{{$channel.ID}}"
+    data-channel-name="{{$channel.Name}}"
+    data-category="{{$channel.Category}}"
+    data-language="{{$channel.Language}}"
+    data-logo="{{$channel.LogoURL}}"
+    {{if $channel.IsHD}}data-hd="true"{{end}}
+    data-catchup-available="{{if $channel.IsCatchupAvailable}}true{{else}}false{{end}}"
+    {{if $channel.RequiresSubscription}}data-requires-subscription="true"{{end}}
+    tabindex="0"
+    role="listitem"
   >
-    <input
-      id="hide-locked-toggle"
-      type="checkbox"
-      class="checkbox checkbox-sm checkbox-primary"
-      onchange="toggleLockedChannels(this.checked)"
-    />
-    <span>Hide channels requiring a separate subscription</span>
-    <span id="locked-channel-count" class="ml-auto text-xs text-base-content/50"></span>
-  </label>
-  <div id="favorite-channels-section" class="px-4 pt-6" style="display: none;">
-    <h2 class="section-title mb-3">Favourites</h2>
-    <div id="favorite-channels-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-      <!-- Favorite channels will be moved here by JavaScript -->
-    </div>
-    <h2 class="section-title mt-8 mb-3">All Channels</h2>
-  </div>
-  <div id="original-channels-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 p-4">
-    {{range $channel := .Channels}}
-    <a
-      href="/play/{{$channel.ID}}"
-      class="card relative border border-primary bg-base-100 shadow-sm group"
-      data-channel-id="{{$channel.ID}}"
-      data-catchup-available="{{if $channel.IsCatchupAvailable}}true{{else}}false{{end}}"
-      {{if $channel.RequiresSubscription}}data-requires-subscription="true"{{end}}
-      tabindex="0"
-    >
-      <div class="flex h-full flex-col items-center justify-center p-3 sm:p-4">
-        <img
-          src="{{$channel.LogoURL}}"
-          loading="lazy"
-          alt="{{$channel.Name}}"
-          class="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl logo-tile ring-1 ring-base-300/60"
-        />
-        <span class="text-sm sm:text-base font-bold mt-2.5 text-center leading-snug line-clamp-2">{{$channel.Name}}</span>
+    <div class="tv-tile">
+      <img src="{{$channel.LogoURL}}" loading="lazy" alt="" class="tv-logo" />
+      <span class="tv-badges">
+        {{if $channel.IsHD}}<span class="tv-badge">HD</span>{{end}}
         {{if $channel.RequiresSubscription}}
-        <span
-          class="badge badge-outline badge-sm mt-1.5 gap-1 text-[0.65rem] opacity-70"
-          title="May require a separate subscription"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-2.5 w-2.5" aria-hidden="true">
+        <span class="tv-badge" title="May require a separate subscription">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M12 1.5a5.25 5.25 0 0 0-5.25 5.25v3a3 3 0 0 0-3 3v6.75a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3v-6.75a3 3 0 0 0-3-3v-3c0-2.9-2.35-5.25-5.25-5.25Zm3.75 8.25v-3a3.75 3.75 0 1 0-7.5 0v3h7.5Z" clip-rule="evenodd" />
           </svg>
-          Subscription
+          PAID
         </span>
         {{end}}
-        <button id="favorite-btn-{{$channel.ID}}" class="favorite-btn absolute btn-ghost p-0 sm:p-2 top-2 right-2 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 rounded-full" aria-label="Add to favorites" onclick="event.preventDefault(); toggleFavorite('{{$channel.ID}}');">
-          <svg  id="star-icon-{{$channel.ID}}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
-          </svg>
-
-          <svg id="x-icon-{{$channel.ID}}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 hidden">
-            <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
-          </svg>
-        </button>
-      </div>
-    </a>
-    {{end}}
-  </div>
-  <button
-    class="btn btn-primary fixed bottom-5 right-5 px-4 rounded-full shadow-lg focus:outline-hidden flex flex-row gap-2"
-    onclick="scrollToTop()"
-  >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke-width="1.5"
-      stroke="currentColor"
-      class="w-6 h-6"
-    >
-      <path
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-      />
-    </svg>
-    <span class="hidden sm:block">Search</span>
-  </button>
-  <div id="locked_channel_modal" class="modal modal-bottom sm:modal-middle" role="dialog" aria-modal="true" aria-labelledby="locked-channel-title" aria-describedby="locked-channel-message">
-    <div class="modal-box pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center">
-      <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-warning/15 text-warning">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-6" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-        </svg>
       </span>
-      <h3 id="locked-channel-title" class="mt-3 font-bold text-xl tracking-tight">Subscription may be required</h3>
-      <p id="locked-channel-message" class="py-3 text-sm text-base-content/60"></p>
-      <label class="flex items-center justify-center gap-2 text-sm text-base-content/70">
-        <input id="locked-channel-suppress" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
-        <span>Don’t warn me again for this channel</span>
-      </label>
-      <div class="modal-action grid grid-cols-2 gap-2">
-        <button id="locked-channel-cancel" type="button" class="btn">Cancel</button>
-        <button id="locked-channel-continue" type="button" class="btn btn-primary">Try anyway</button>
-      </div>
+      <button id="favorite-btn-{{$channel.ID}}" type="button" class="favorite-btn" aria-label="Add {{$channel.Name}} to favourites" onclick="event.preventDefault(); toggleFavorite('{{$channel.ID}}');">
+        <svg id="star-icon-{{$channel.ID}}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+        </svg>
+        <svg id="x-icon-{{$channel.ID}}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="hidden" aria-hidden="true">
+          <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
+        </svg>
+      </button>
     </div>
-    <button id="locked-channel-backdrop" type="button" class="modal-backdrop" aria-label="Close subscription notice"></button>
-  </div>
-  <script src="/static/internal/utils.js"></script>
-  <script src="/static/internal/channels.js"></script>
-  <script>
-    // Hiding is done with a class on <body> rather than per-element display,
-    // because the search filter owns each card's inline style.display.
-    const LOCKED_CHANNELS_STORAGE_KEY = "hideLockedChannels";
+    <span class="tv-card-name font-bold">{{$channel.Name}}</span>
+  </a>
+  {{end}}
+</div>
 
-    function toggleLockedChannels(shouldHide) {
-      document.body.classList.toggle("hide-locked-channels", shouldHide);
-      setLocalStorageItem(LOCKED_CHANNELS_STORAGE_KEY, shouldHide);
+<div id="locked_channel_modal" class="modal modal-bottom sm:modal-middle" role="dialog" aria-modal="true" aria-labelledby="locked-channel-title" aria-describedby="locked-channel-message">
+  <div class="modal-box pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center">
+    <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-warning/15 text-warning">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-6" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+      </svg>
+    </span>
+    <h3 id="locked-channel-title" class="mt-3 font-bold text-xl tracking-tight">Subscription may be required</h3>
+    <p id="locked-channel-message" class="py-3 text-sm text-base-content/60"></p>
+    <label class="flex items-center justify-center gap-2 text-sm text-base-content/70">
+      <input id="locked-channel-suppress" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
+      <span>Don’t warn me again for this channel</span>
+    </label>
+    <div class="modal-action grid grid-cols-2 gap-2">
+      <button id="locked-channel-cancel" type="button" class="btn">Cancel</button>
+      <button id="locked-channel-continue" type="button" class="btn btn-primary">Try anyway</button>
+    </div>
+  </div>
+  <button id="locked-channel-backdrop" type="button" class="modal-backdrop" aria-label="Close subscription notice"></button>
+</div>
+<script src="/static/internal/utils.js"></script>
+<script src="/static/internal/tv_logo.js"></script>
+<script src="/static/internal/tv_home.js"></script>
+<script src="/static/internal/channels.js"></script>
+<script>
+  // Hiding is done with a class on <body> rather than per-element display,
+  // because the search filter owns each card's inline style.display.
+  const LOCKED_CHANNELS_STORAGE_KEY = "hideLockedChannels";
+
+  function toggleLockedChannels(shouldHide) {
+    document.body.classList.toggle("hide-locked-channels", shouldHide);
+    setLocalStorageItem(LOCKED_CHANNELS_STORAGE_KEY, shouldHide);
+    if (window.tvHome) window.tvHome.refresh();
+  }
+
+  (() => {
+    const lockedCount = document.querySelectorAll('[data-requires-subscription="true"]').length;
+    const countLabel = document.getElementById("locked-channel-count");
+    if (countLabel) {
+      countLabel.textContent = lockedCount ? lockedCount + " channels" : "";
     }
 
-    (() => {
-      const lockedCount = document.querySelectorAll('[data-requires-subscription="true"]').length;
-      const countLabel = document.getElementById("locked-channel-count");
-      if (countLabel) {
-        countLabel.textContent = lockedCount ? lockedCount + " need a subscription" : "";
-      }
+    const toggle = document.getElementById("hide-locked-toggle");
+    if (!toggle) return;
+    if (!lockedCount) {
+      toggle.closest("label").style.display = "none";
+      return;
+    }
 
-      const toggle = document.getElementById("hide-locked-toggle");
-      if (!toggle) return;
-      if (!lockedCount) {
-        toggle.closest("label").style.display = "none";
-        return;
-      }
-
-      const stored = getLocalStorageItem(LOCKED_CHANNELS_STORAGE_KEY, false) === true;
-      toggle.checked = stored;
-      toggleLockedChannels(stored);
-      initSubscriptionWarnings();
-    })();
-  </script>
-</div>
+    const stored = getLocalStorageItem(LOCKED_CHANNELS_STORAGE_KEY, false) === true;
+    toggle.checked = stored;
+    toggleLockedChannels(stored);
+    initSubscriptionWarnings();
+  })();
+</script>
 {{end}}

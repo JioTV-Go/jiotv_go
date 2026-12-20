@@ -8,9 +8,13 @@ const search = (searchTerm) => {
     const nameElement = channel.querySelector('.font-bold');
     if (nameElement) {
       const name = nameElement.textContent.toLowerCase();
-      channel.style.display = name.includes(searchTerm.toLowerCase()) ? 'block' : 'none';
+      // '' hands display back to the stylesheet (cards are flex columns).
+      channel.style.display = name.includes(searchTerm.toLowerCase()) ? '' : 'none';
     }
   });
+
+  // Hide category rows that no longer have a match (tv_home.js).
+  if (window.tvHome) window.tvHome.refresh();
 };
 
 const init = () => {
@@ -26,7 +30,8 @@ const init = () => {
   }
 
   if (searchInput) {
-    searchInput.addEventListener('keyup', (e) => {
+    // 'input' also fires when the search field's clear (×) button is used.
+    searchInput.addEventListener('input', (e) => {
       search(e.target.value);
     });
   }

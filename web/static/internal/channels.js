@@ -208,23 +208,34 @@ function displayFavoriteChannels() {
   }
 
   const allChannelCards = document.querySelectorAll('a.card[data-channel-id]');
+  const tvHome = window.tvHome;
 
-  // Create DocumentFragments to batch DOM updates
+  // Non-favourites go back to their category row on the TV home screen
+  // (tv_home.js), or to the plain grid when rows are not available.
+  const homeFor = (card) =>
+    (tvHome && typeof tvHome.railFor === "function" && tvHome.railFor(card)) || originalChannelsGrid;
+
+  // Batch DOM updates: one DocumentFragment per destination container.
   const favoriteFragment = document.createDocumentFragment();
-  const originalFragment = document.createDocumentFragment();
+  const fragments = new Map();
 
   allChannelCards.forEach(card => {
     const cardChannelId = card.dataset.channelId;
     if (favoriteIds.includes(cardChannelId)) {
       favoriteFragment.appendChild(card);
-    } else {
-      originalFragment.appendChild(card);
+      return;
     }
+    const home = homeFor(card);
+    if (card.parentElement === home) return; // already in place, keep its order
+    if (!fragments.has(home)) fragments.set(home, document.createDocumentFragment());
+    fragments.get(home).appendChild(card);
   });
 
   // Append fragments to their respective containers
   favoriteChannelsContainer.appendChild(favoriteFragment);
-  originalChannelsGrid.appendChild(originalFragment);
+  fragments.forEach((fragment, home) => home.appendChild(fragment));
+
+  if (tvHome && typeof tvHome.refresh === "function") tvHome.refresh();
 }
 
 function toggleFavorite(channelId) {

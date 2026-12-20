@@ -10,14 +10,14 @@
   <body>
     {{ template "navbar" . }}
     <!-- Main container with responsive layout -->
-    <div class="p-1 sm:p-2 md:p-4 lg:p-8">
-      <!-- Desktop grid layout: player left, EPG right. Mobile: stacked -->
-      <div class="lg:grid lg:grid-cols-12 lg:gap-8 lg:mx-8 xl:mx-52">
+    <div class="tv-watch">
+      <!-- Desktop: player left, Now Playing panel right. Mobile: stacked -->
+      <div class="tv-watch-grid">
         <!-- Player section -->
-        <div class="lg:col-span-8">
+        <div>
           <div
             id="player"
-            class="relative overflow-hidden w-full rounded-2xl bg-black ring-1 ring-base-300/40 shadow-2xl"
+            class="tv-player relative overflow-hidden w-full bg-black"
             style="aspect-ratio: 16/9; min-height: 200px"
           >
             <iframe
@@ -32,8 +32,9 @@
               allow="autoplay"
             ></iframe>
           </div>
-          <div class="mt-2 flex justify-center">
-            <button id="aspect-43-toggle" class="btn btn-ghost border border-base-300 hover:border-primary" onclick="toggleAspectRatio()">
+          <div class="mt-4 flex items-center justify-between gap-3">
+            <p class="tv-kicker">Live · Press Back to return</p>
+            <button id="aspect-43-toggle" class="tv-pill" onclick="toggleAspectRatio()" aria-label="Toggle 4:3 aspect ratio" title="Toggle 4:3 aspect ratio">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
@@ -51,20 +52,18 @@
         </div>
         
         <!-- Sidebar section (Now Playing EPG only) -->
-        <div class="lg:col-span-4 mt-4 lg:mt-0">
+        <div>
           <!-- Now Playing Section (EPG) -->
           <div id="epg_parent" class="">
-            <h2 class="section-title mb-3 text-center lg:text-left">
-              Now Playing
-            </h2>
             <div id="epg" class="w-full">
-              <div class="card w-full bg-base-100 border border-base-300/50 shadow-lg">
-                <figure><img id="episodePoster" alt="Episode Poster" class="w-full max-h-64 object-cover" /></figure>
-                <div class="card-body p-4">
-                  <h2 id="showname" class="card-title text-base"></h2>
+              <div class="tv-panel">
+                <div class="tv-panel-art"><img id="episodePoster" alt="Episode poster" /></div>
+                <div class="flex flex-col gap-3 px-5 pb-5 -mt-6 relative">
+                  <p class="tv-kicker">Now playing</p>
+                  <h2 id="showname" class="text-xl font-extrabold tracking-tight leading-tight"></h2>
                   <div class="flex flex-row gap-2 items-center justify-between">
-                    <div class="badge badge-error badge-outline">Live</div>
-                    <div class="text-sm">
+                    <span class="tv-live-badge">LIVE</span>
+                    <div class="text-sm text-base-content/70">
                       <span>Ends in </span>
                       <span id="countdown_hour" class="countdown">
                         <span id="e_hour" style="--value:0;"></span>h
@@ -78,7 +77,7 @@
                     </div>
                   </div>
                   <div>
-                    <p id="description" class="text-sm leading-5 line-clamp-3"></p>
+                    <p id="description" class="text-sm leading-relaxed text-base-content/75 line-clamp-3"></p>
                     <button id="description-toggle" type="button" class="btn btn-link btn-sm h-auto min-h-0 px-0 hidden" aria-expanded="false" hidden>Read more</button>
                   </div>
                   <div id="keywords" class="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto pr-1" aria-label="Program tags">
@@ -90,16 +89,14 @@
           </div>
         </div>
       </div>
-      
-      <!-- Similar Channels Section - Below main grid on desktop, part of stack on mobile -->
-      <div id="similar_channels_parent" class="mt-6 lg:mx-8 xl:mx-52" style="display: none;">
-        <h2 class="section-title mb-3 text-center lg:text-left">
-          Similar Channels
-        </h2>
-        <div id="similar_channels" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+
+      <!-- Similar Channels: a TV row of tiles under the player -->
+      <section id="similar_channels_parent" class="tv-row mt-4" style="display: none;">
+        <h2 class="tv-row-title">More like this</h2>
+        <div id="similar_channels" class="tv-rail" role="list">
           <!-- Similar channels will be populated by JavaScript -->
         </div>
-      </div>
+      </section>
     </div>
       <script>
         const channelId = {{ printf "%q" .ChannelID }};
@@ -205,6 +202,7 @@
       <button id="locked-channel-backdrop" type="button" class="modal-backdrop" aria-label="Close subscription notice"></button>
     </div>
     <script src="/static/internal/utils.js"></script>
+    <script src="/static/internal/tv_logo.js"></script>
     <script src="/static/internal/now_playing.js"></script>
     <script src="/static/internal/common.js"></script>
     <script src="/static/internal/epg.js"></script>
